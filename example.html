@@ -1,385 +1,502 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Catalog</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>POS Monitor — Dashboard Owner</title>
+
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        canvas: '#FAFAFA',
+                        ink: '#111111',
+                        forest: '#14532D',
+                        borderCrisp: '#E5E7EB',
+                    }
+                }
+            }
+        }
+    </script>
+
     <style>
-        :root {
-            --bg: #ffffff;
-            --surface: #ffffff;
-            --text: #1d1d1f;
-            --muted: #86868b;
-            --border: #f2f2f4;
-            --badge-bg: #f5f5f7;
-            --overlay: rgba(0, 0, 0, 0.4);
-            --radius: 14px;
-            --radius-sm: 8px;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        html,
         body {
-            background: var(--bg);
-            color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #FAFAFA;
+            color: #111111;
             -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            letter-spacing: -0.01em;
         }
 
-        /* ---------- Search Bar ---------- */
-        .search-bar {
-            position: sticky;
-            top: 0;
-            z-index: 50;
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: saturate(180%) blur(20px);
-            -webkit-backdrop-filter: saturate(180%) blur(20px);
-            border-bottom: 1px solid var(--border);
-            padding: 18px 24px;
-        }
-
-        .search-wrap {
-            max-width: 1080px;
-            margin: 0 auto;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: var(--badge-bg);
-            border-radius: 12px;
-            padding: 10px 14px;
-            transition: box-shadow .2s ease;
-        }
-
-        .search-wrap:focus-within {
-            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
-        }
-
-        .search-icon {
-            width: 18px;
-            height: 18px;
-            color: var(--muted);
-            flex-shrink: 0;
-        }
-
-        #search {
-            flex: 1;
-            border: none;
-            background: transparent;
-            outline: none;
-            font-size: 15px;
-            color: var(--text);
-            font-family: inherit;
-        }
-
-        #search::placeholder {
-            color: var(--muted);
-        }
-
-        /* ---------- Header ---------- */
-        .header {
-            max-width: 1080px;
-            margin: 0 auto;
-            padding: 40px 24px 8px;
-        }
-
-        .header h1 {
-            font-size: 28px;
-            font-weight: 600;
-            letter-spacing: -0.02em;
-        }
-
-        .header p {
-            margin-top: 4px;
-            color: var(--muted);
-            font-size: 14px;
-        }
-
-        /* ---------- Grid ---------- */
-        .grid {
-            max-width: 1080px;
-            margin: 0 auto;
-            padding: 24px;
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 24px;
-        }
-
-        /* ---------- Card ---------- */
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            overflow: hidden;
-            cursor: pointer;
-            transition: transform .25s ease, box-shadow .25s ease;
-        }
-
-        .card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
-        }
-
-        .card-img {
-            width: 100%;
-            aspect-ratio: 1 / 1;
-            object-fit: cover;
-            background: var(--badge-bg);
-            display: block;
-        }
-
-        .card-body {
-            padding: 14px 16px 18px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .card-name {
-            font-size: 15px;
-            font-weight: 500;
-            color: var(--text);
-            letter-spacing: -0.01em;
-        }
-
-        .variant-badge {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--muted);
-            background: var(--badge-bg);
-            padding: 3px 8px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-
-        /* ---------- Modal ---------- */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: var(--overlay);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-            padding: 24px;
-            opacity: 0;
-            transition: opacity .25s ease;
-        }
-
-        .modal-overlay.active {
-            display: flex;
-            opacity: 1;
-        }
-
-        .modal {
-            background: var(--surface);
-            border-radius: 20px;
-            max-width: 440px;
-            width: 100%;
-            overflow: hidden;
-            transform: scale(.96);
-            transition: transform .25s ease;
-        }
-
-        .modal-overlay.active .modal {
-            transform: scale(1);
-        }
-
-        .modal-img {
-            width: 100%;
-            aspect-ratio: 1 / 1;
-            object-fit: cover;
-            background: var(--badge-bg);
-            display: block;
-        }
-
-        .modal-body {
-            padding: 28px 28px 32px;
-            text-align: center;
-        }
-
-        .modal-name {
-            font-size: 22px;
-            font-weight: 600;
-            letter-spacing: -0.02em;
-        }
-
-        .modal-variant {
-            margin-top: 8px;
-            font-size: 14px;
-            color: var(--muted);
-            letter-spacing: 0.02em;
-        }
-
-        .modal-close {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            border: none;
-            background: rgba(255, 255, 255, 0.85);
-            color: var(--text);
-            font-size: 18px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(10px);
-        }
-
-        .modal-close:hover {
-            background: #fff;
-        }
-
-        .empty {
-            grid-column: 1 / -1;
-            text-align: center;
-            color: var(--muted);
-            padding: 60px 0;
-            font-size: 14px;
-        }
-
-        @media (max-width: 480px) {
-            .grid {
-                gap: 16px;
-                padding: 16px;
-                grid-template-columns: repeat(2, 1fr);
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.85;
             }
 
-            .header {
-                padding: 24px 16px 4px;
+            70% {
+                transform: scale(2.2);
+                opacity: 0;
             }
 
-            .header h1 {
-                font-size: 22px;
+            100% {
+                transform: scale(2.2);
+                opacity: 0;
             }
+        }
 
-            .card-body {
-                padding: 10px 12px 14px;
-            }
+        .heartbeat-ping {
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
 
-            .card-name {
-                font-size: 14px;
-            }
+        .card-crisp {
+            background-color: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            transition: border-color 0.15s ease;
+        }
+
+        .card-crisp:hover {
+            border-color: #111111;
+        }
+
+        .receipt-divider {
+            border-bottom: 1px dashed #111111;
         }
     </style>
 </head>
 
-<body>
+<body class="min-h-screen flex flex-col">
 
-    <div class="search-bar">
-        <div class="search-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input id="search" type="text" placeholder="Search the catalog" autocomplete="off">
-        </div>
-    </div>
+    <!-- ===================================================================== -->
+    <!-- 1. TOP HEADER BAR (CLEAN & MINIMAL - ONLINE ONLY)                     -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white border-b border-[#E5E7EB]">
+        <div
+            class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 
-    <div class="header">
-        <h1>Catalog</h1>
-        <p id="count"></p>
-    </div>
-
-    <div class="grid" id="grid"></div>
-
-    <div class="modal-overlay" id="overlay">
-        <div class="modal">
-            <img class="modal-img" id="modalImg" alt="">
-            <div class="modal-body">
-                <div class="modal-name" id="modalName"></div>
-                <div class="modal-variant" id="modalVariant"></div>
+            <!-- Left: Brand & Terminal Info -->
+            <div class="flex items-center gap-3">
+                <div
+                    class="w-9 h-9 bg-[#111111] text-white flex items-center justify-center rounded-lg font-extrabold text-sm tracking-tight shrink-0">
+                    PM
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-[#111111] leading-tight">POS Monitor</h1>
+                    <p class="text-xs text-gray-500 font-medium">Kasir Utama • Terminal 01</p>
+                </div>
             </div>
+
+            <!-- Right: Active Cashier Badge & Live Real-Time Online Pill -->
+            <div class="flex flex-wrap items-center gap-2.5">
+
+                <div
+                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#14532D]/30 bg-[#14532D]/5 text-xs">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span
+                            class="heartbeat-ping absolute inline-flex h-full w-full rounded-full bg-[#14532D] opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#14532D]"></span>
+                    </span>
+                    <span id="heartbeatText" class="font-mono font-semibold text-[#14532D]">Online • Ping 2 dtk
+                        lalu</span>
+                </div>
+            </div>
+
         </div>
-        <button class="modal-close" id="closeBtn" aria-label="Close">&times;</button>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN CONTAINER (CENTERED, NO SIDEBAR, GENEROUS WHITESPACE)            -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+        <!-- =================================================================== -->
+        <!-- 2. TWO CORE KPI CARDS (2-COLUMN GRID)                               -->
+        <!-- =================================================================== -->
+        <section aria-label="Ringkasan Utama" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+            <!-- Card 1: Total Omzet -->
+            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Omzet</span>
+                    <span class="w-2 h-2 rounded-full bg-[#14532D]"></span>
+                </div>
+                <div class="mt-4 mb-2">
+                    <p class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-[#111111]">
+                        Rp 2.485.000
+                    </p>
+                </div>
+                <p class="text-xs text-gray-500">Akumulasi penjualan aktif pada terminal ini</p>
+            </div>
+
+            <!-- Card 2: Estimasi Tunai di Laci -->
+            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Estimasi Tunai di
+                        Laci</span>
+                    <span
+                        class="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-gray-600">
+                        CASH DRAWER
+                    </span>
+                </div>
+                <div class="mt-4 mb-2">
+                    <p class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-[#111111]">
+                        Rp 1.135.000
+                    </p>
+                </div>
+                <p class="font-mono text-xs text-gray-500">Modal Rp 300.000 + Tunai Rp 835.000</p>
+            </div>
+
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- 3. COMPACT OPERATIONAL BREAKDOWN (2-COLUMN GRID)                    -->
+        <!-- =================================================================== -->
+        <section aria-label="Rincian Operasional" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+            <!-- Left Card: Metode Pembayaran -->
+            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-base font-bold text-[#111111]">Metode Pembayaran</h2>
+                    <span class="font-mono text-xs text-gray-400">Rp 2.485.000</span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- QRIS -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-[#111111]">QRIS</span>
+                            <span class="font-mono font-semibold text-[#111111]">Rp 1.350.000</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
+                            <div class="h-full bg-[#14532D] rounded-full" style="width: 54.3%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tunai -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-[#111111]">Tunai</span>
+                            <span class="font-mono font-semibold text-[#111111]">Rp 835.000</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
+                            <div class="h-full bg-[#111111] rounded-full" style="width: 33.6%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Debit / Transfer -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-[#111111]">Debit / Transfer</span>
+                            <span class="font-mono font-semibold text-[#111111]">Rp 300.000</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
+                            <div class="h-full bg-gray-400 rounded-full" style="width: 12.1%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Card: Menu Terlaris (Top 4) -->
+            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold text-[#111111]">Menu Terlaris</h2>
+                    <span class="font-mono text-xs text-gray-400">TOP 4</span>
+                </div>
+
+                <div class="divide-y divide-[#E5E7EB]">
+                    <!-- Item 1 -->
+                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span
+                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#14532D] text-white flex items-center justify-center shrink-0">1</span>
+                            <span class="font-semibold text-[#111111] truncate">Es Kopi Susu Gula Aren</span>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0 font-mono">
+                            <span class="text-gray-500">24x</span>
+                            <span class="font-semibold text-[#111111]">Rp 672.000</span>
+                        </div>
+                    </div>
+
+                    <!-- Item 2 -->
+                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span
+                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">2</span>
+                            <span class="font-semibold text-[#111111] truncate">Butter Croissant</span>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0 font-mono">
+                            <span class="text-gray-500">18x</span>
+                            <span class="font-semibold text-[#111111]">Rp 450.000</span>
+                        </div>
+                    </div>
+
+                    <!-- Item 3 -->
+                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span
+                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">3</span>
+                            <span class="font-semibold text-[#111111] truncate">Hot Cappuccino</span>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0 font-mono">
+                            <span class="text-gray-500">15x</span>
+                            <span class="font-semibold text-[#111111]">Rp 420.000</span>
+                        </div>
+                    </div>
+
+                    <!-- Item 4 -->
+                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span
+                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">4</span>
+                            <span class="font-semibold text-[#111111] truncate">Iced Matcha Latte</span>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0 font-mono">
+                            <span class="text-gray-500">12x</span>
+                            <span class="font-semibold text-[#111111]">Rp 384.000</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- 4. LIVE TRANSACTION LIST ("TRANSAKSI TERBARU" - 4 COLUMNS ONLY)     -->
+        <!-- =================================================================== -->
+        <section aria-label="Transaksi Terbaru" class="card-crisp rounded-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-[#111111]">Transaksi Terbaru</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">Klik baris transaksi untuk melihat rincian struk</p>
+                </div>
+                <span class="font-mono text-xs text-gray-500">6 Terakhir</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr
+                            class="bg-[#FAFAFA] border-b border-[#E5E7EB] text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                            <th class="py-3 px-6">No. Struk</th>
+                            <th class="py-3 px-6">Waktu</th>
+                            <th class="py-3 px-6">Metode</th>
+                            <th class="py-3 px-6 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionTableBody" class="divide-y divide-[#E5E7EB] text-xs">
+                        <!-- Injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- RECEIPT DETAIL MODAL                                                  -->
+    <!-- ===================================================================== -->
+    <div id="receiptModal"
+        class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+        onclick="closeReceiptModal(event)">
+        <div class="bg-white border-2 border-[#111111] rounded-xl max-w-sm w-full overflow-hidden shadow-xl"
+            onclick="event.stopPropagation()">
+
+            <!-- Modal Header -->
+            <div class="bg-[#111111] text-white px-5 py-3.5 flex items-center justify-between">
+                <span class="font-mono text-xs font-bold tracking-wider uppercase">Detail Struk</span>
+                <button onclick="closeReceiptModal()" class="text-gray-300 hover:text-white cursor-pointer p-1"
+                    aria-label="Tutup">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Receipt Content -->
+            <div class="p-5 space-y-4">
+                <div class="text-center pb-3 receipt-divider">
+                    <p class="font-extrabold text-sm text-[#111111]">KOPI KALA — TERMINAL 01</p>
+                    <p id="modalReceiptId" class="font-mono text-xs font-bold text-[#14532D] mt-1">#TRX-048</p>
+                    <p id="modalTimestamp" class="font-mono text-[11px] text-gray-500 mt-0.5">12:28 WITA</p>
+                </div>
+
+                <!-- Purchased Items -->
+                <div id="modalItemsList" class="space-y-2.5 pb-3 receipt-divider text-xs">
+                    <!-- Injected by JS -->
+                </div>
+
+                <!-- Payment & Total -->
+                <div class="space-y-1.5 text-xs font-mono">
+                    <div class="flex justify-between text-gray-500">
+                        <span>Metode Bayar</span>
+                        <span id="modalMethod" class="font-sans font-semibold text-[#111111]">QRIS</span>
+                    </div>
+                    <div class="flex justify-between text-sm font-bold text-[#111111] pt-1">
+                        <span>TOTAL</span>
+                        <span id="modalTotal">Rp 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3 bg-[#FAFAFA] border-t border-[#E5E7EB] flex justify-end">
+                <button onclick="closeReceiptModal()"
+                    class="w-full py-2 rounded-lg bg-[#111111] text-white text-xs font-semibold hover:bg-[#14532D] transition cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+
+        </div>
     </div>
 
+    <!-- ===================================================================== -->
+    <!-- VANILLA JS: HEARTBEAT COUNTER & TRANSACTION RECEIPT MODAL             -->
+    <!-- ===================================================================== -->
     <script>
-        // Strict data: each item has EXACTLY three fields — image, name, variant
-        const items = [
-            { image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=600&q=80", name: "water", variant: "200ML" },
-            { image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&q=80", name: "water", variant: "500ML" },
-            { image: "https://images.unsplash.com/photo-1606767347981-3b5cad8bf56c?w=600&q=80", name: "water", variant: "1L" },
-            { image: "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&q=80", name: "coffee", variant: "250ML" },
-            { image: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&q=80", name: "coffee", variant: "350ML" },
-            { image: "https://images.unsplash.com/photo-1437418747212-8d9709afab22?w=600&q=80", name: "orange juice", variant: "300ML" },
-            { image: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=600&q=80", name: "milk", variant: "1L" },
-            { image: "https://images.unsplash.com/photo-1556881286-fc6915faf948?w=600&q=80", name: "milk", variant: "500ML" },
-            { image: "https://images.unsplash.com/photo-1596986808085-1d4af5a94b59?w=600&q=80", name: "soda", variant: "330ML" },
-            { image: "https://images.unsplash.com/photo-1625772299848-391ec8cc94f8?w=600&q=80", name: "tea", variant: "250ML" },
-            { image: "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=600&q=80", name: "tea", variant: "500ML" },
-            { image: "https://images.unsplash.com/photo-1596678146152-eb55b14a1f6a?w=600&q=80", name: "energy drink", variant: "250ML" },
+        // 1. Live Heartbeat Ping Simulation (1s - 5s loop)
+        let pingSeconds = 2;
+        setInterval(() => {
+            pingSeconds++;
+            if (pingSeconds > 5) {
+                pingSeconds = 1;
+            }
+            document.getElementById('heartbeatText').textContent = `Online • Ping ${pingSeconds} dtk lalu`;
+        }, 1000);
+
+        // 2. Realistic Indonesian F&B Transactions (6 items)
+        const transactions = [
+            {
+                id: '#TRX-048',
+                time: '12:28',
+                method: 'QRIS',
+                total: 81000,
+                items: [
+                    { name: 'Es Kopi Susu Gula Aren', qty: 2, price: 28000 },
+                    { name: 'Butter Croissant', qty: 1, price: 25000 }
+                ]
+            },
+            {
+                id: '#TRX-047',
+                time: '12:21',
+                method: 'Tunai',
+                total: 60000,
+                items: [
+                    { name: 'Hot Cappuccino', qty: 1, price: 28000 },
+                    { name: 'Iced Matcha Latte', qty: 1, price: 32000 }
+                ]
+            },
+            {
+                id: '#TRX-046',
+                time: '12:14',
+                method: 'QRIS',
+                total: 56000,
+                items: [
+                    { name: 'Es Kopi Susu Gula Aren', qty: 2, price: 28000 }
+                ]
+            },
+            {
+                id: '#TRX-045',
+                time: '12:05',
+                method: 'Debit',
+                total: 114000,
+                items: [
+                    { name: 'Iced Matcha Latte', qty: 2, price: 32000 },
+                    { name: 'Butter Croissant', qty: 2, price: 25000 }
+                ]
+            },
+            {
+                id: '#TRX-044',
+                time: '11:53',
+                method: 'Tunai',
+                total: 53000,
+                items: [
+                    { name: 'Hot Cappuccino', qty: 1, price: 28000 },
+                    { name: 'Butter Croissant', qty: 1, price: 25000 }
+                ]
+            },
+            {
+                id: '#TRX-043',
+                time: '11:42',
+                method: 'QRIS',
+                total: 84000,
+                items: [
+                    { name: 'Es Kopi Susu Gula Aren', qty: 3, price: 28000 }
+                ]
+            }
         ];
 
-        const grid = document.getElementById('grid');
-        const countEl = document.getElementById('count');
-        const search = document.getElementById('search');
-        const overlay = document.getElementById('overlay');
-        const modalImg = document.getElementById('modalImg');
-        const modalName = document.getElementById('modalName');
-        const modalVariant = document.getElementById('modalVariant');
-        const closeBtn = document.getElementById('closeBtn');
+        function formatRupiah(amount) {
+            return 'Rp ' + amount.toLocaleString('id-ID');
+        }
 
-        function render(list) {
-            countEl.textContent = list.length + (list.length === 1 ? " item" : " items");
-            if (!list.length) {
-                grid.innerHTML = '<div class="empty">No results</div>';
-                return;
+        function getMethodBadge(method) {
+            if (method === 'QRIS') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#14532D]/10 text-[#14532D] border border-[#14532D]/25">QRIS</span>`;
             }
-            grid.innerHTML = list.map((it, i) => `
-      <div class="card" data-i="${items.indexOf(it)}">
-        <img class="card-img" loading="lazy" src="${it.image}" alt="${it.name}">
-        <div class="card-body">
-          <span class="card-name">${it.name}</span>
-          <span class="variant-badge">${it.variant}</span>
+            if (method === 'Tunai') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#111111] text-white">Tunai</span>`;
+            }
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#FAFAFA] text-[#111111] border border-[#E5E7EB]">Debit</span>`;
+        }
+
+        function renderTransactions() {
+            const tbody = document.getElementById('transactionTableBody');
+            tbody.innerHTML = transactions.map(tx => `
+        <tr onclick="openReceiptModal('${tx.id}')" class="hover:bg-[#FAFAFA] transition cursor-pointer">
+          <td class="py-3.5 px-6 font-mono font-semibold text-[#111111] whitespace-nowrap">${tx.id}</td>
+          <td class="py-3.5 px-6 font-mono text-gray-500 whitespace-nowrap">${tx.time}</td>
+          <td class="py-3.5 px-6 whitespace-nowrap">${getMethodBadge(tx.method)}</td>
+          <td class="py-3.5 px-6 font-mono font-bold text-[#111111] text-right whitespace-nowrap">${formatRupiah(tx.total)}</td>
+        </tr>
+      `).join('');
+        }
+
+        function openReceiptModal(txId) {
+            const tx = transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            document.getElementById('modalReceiptId').textContent = tx.id;
+            document.getElementById('modalTimestamp').textContent = `${tx.time} WITA`;
+            document.getElementById('modalMethod').textContent = tx.method;
+            document.getElementById('modalTotal').textContent = formatRupiah(tx.total);
+
+            document.getElementById('modalItemsList').innerHTML = tx.items.map(item => `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="font-semibold text-[#111111]">${item.name}</p>
+            <p class="font-mono text-[11px] text-gray-500">${item.qty} x ${formatRupiah(item.price)}</p>
+          </div>
+          <span class="font-mono font-semibold text-[#111111]">${formatRupiah(item.qty * item.price)}</span>
         </div>
-      </div>
-    `).join('');
+      `).join('');
+
+            document.getElementById('receiptModal').classList.remove('hidden');
         }
 
-        search.addEventListener('input', () => {
-            const q = search.value.trim().toLowerCase();
-            render(items.filter(it =>
-                it.name.toLowerCase().includes(q) ||
-                it.variant.toLowerCase().includes(q)
-            ));
-        });
-
-        grid.addEventListener('click', e => {
-            const card = e.target.closest('.card');
-            if (!card) return;
-            const it = items[+card.dataset.i];
-            modalImg.src = it.image;
-            modalImg.alt = it.name;
-            modalName.textContent = it.name;
-            modalVariant.textContent = it.variant;
-            overlay.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        });
-
-        function closeModal() {
-            overlay.classList.remove('active');
-            document.body.style.overflow = '';
+        function closeReceiptModal(event) {
+            if (!event || event.target.id === 'receiptModal') {
+                document.getElementById('receiptModal').classList.add('hidden');
+            }
         }
-        closeBtn.addEventListener('click', closeModal);
-        overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-        render(items);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeReceiptModal();
+        });
+
+        window.addEventListener('DOMContentLoaded', renderTransactions);
     </script>
 </body>
 
