@@ -10,4 +10,5 @@ export const users = pgTable("users", {
 export * from "./schema/catalogue";
 export * from "./schema/purchase-invoice";
 export * from "./schema/POS";
+export * from "./schema/order-history";
 

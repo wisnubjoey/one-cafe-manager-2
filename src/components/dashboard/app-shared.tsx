@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon } from "lucide-react";
+import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon } from "lucide-react";
 
 export type SidebarNavItem = {
 	title: string;
@@ -69,6 +69,14 @@ export const navGroups: SidebarNavGroup[] = [
 				path: "/Dashboard/POS",
 				icon: (
 					<ScanBarcodeIcon
+					/>
+				),
+			},
+			{
+				title: "Order History",
+				path: "/Dashboard/Order-History",
+				icon: (
+					<HistoryIcon
 					/>
 				),
 			},

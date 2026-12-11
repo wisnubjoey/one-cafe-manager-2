@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { posOfflineLogs, posShiftLogs } from "@/db/schema/POS";
+import { posOrderHistory, posOrderHistoryItems } from "@/db/schema/order-history";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
@@ -27,6 +28,90 @@ function parseOpenedAt(value: unknown): Date | null {
   return null;
 }
 
+function parseInteger(value: unknown, fallback = 0): number {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.trunc(value);
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const numeric = Number(value.trim());
+    if (Number.isFinite(numeric)) return Math.trunc(numeric);
+  }
+  return fallback;
+}
+
+type NormalizedOrderItem = {
+  title: string;
+  quantity: number;
+  price: number;
+};
+
+type NormalizedOrder = {
+  orderId: string;
+  orderNumber: number;
+  tableName: string;
+  guestCount: number;
+  status: string;
+  grandTotal: number;
+  orderedAt: Date;
+  items: NormalizedOrderItem[];
+};
+
+function normalizeOrders(raw: unknown): NormalizedOrder[] {
+  if (!Array.isArray(raw)) return [];
+
+  const orders: NormalizedOrder[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const order = entry as Record<string, unknown>;
+
+    const orderId = typeof order.orderId === "string" ? order.orderId.trim() : "";
+    if (!orderId) continue;
+
+    const orderedAt = parseOpenedAt(order.createdAt);
+    if (!orderedAt) continue;
+
+    const status =
+      typeof order.status === "string" && order.status.trim() !== ""
+        ? order.status.trim().toUpperCase()
+        : "OPEN";
+
+    const tableName =
+      typeof order.tableName === "string" && order.tableName.trim() !== ""
+        ? order.tableName.trim()
+        : "-";
+
+    const itemsRaw = Array.isArray(order.items) ? order.items : [];
+    const items: NormalizedOrderItem[] = [];
+    for (const itemEntry of itemsRaw) {
+      if (!itemEntry || typeof itemEntry !== "object") continue;
+      const item = itemEntry as Record<string, unknown>;
+      const title =
+        typeof item.title === "string" && item.title.trim() !== ""
+          ? item.title.trim()
+          : "Item";
+      const quantity = Math.max(1, parseInteger(item.quantity, 1));
+      const price = Math.max(
+        0,
+        parseInteger(item.price ?? item.unitPrice, 0),
+      );
+      items.push({ title, quantity, price });
+    }
+
+    orders.push({
+      orderId,
+      orderNumber: parseInteger(order.orderNumber, 0),
+      tableName,
+      guestCount: Math.max(0, parseInteger(order.guestCount, 0)),
+      status,
+      grandTotal: Math.max(0, parseInteger(order.grandTotal, 0)),
+      orderedAt,
+      items,
+    });
+  }
+
+  return orders;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const apiKey = request.headers.get("x-api-key");
@@ -49,6 +134,7 @@ export async function POST(request: NextRequest) {
       deviceId?: unknown;
       status?: unknown;
       reason?: unknown;
+      orders?: unknown;
     };
 
     try {
@@ -197,13 +283,68 @@ export async function POST(request: NextRequest) {
         );
     }
 
+    const orders = normalizeOrders(body.orders);
+    if (orders.length > 0) {
+      await db.transaction(async (tx) => {
+        for (const order of orders) {
+          await tx
+            .insert(posOrderHistory)
+            .values({
+              orderId: order.orderId,
+              sessionId,
+              deviceId,
+              shiftName: resolvedShiftName!,
+              orderNumber: order.orderNumber,
+              tableName: order.tableName,
+              guestCount: order.guestCount,
+              status: order.status,
+              grandTotal: order.grandTotal,
+              orderedAt: order.orderedAt,
+              receivedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: posOrderHistory.orderId,
+              set: {
+                sessionId,
+                deviceId,
+                shiftName: resolvedShiftName!,
+                orderNumber: order.orderNumber,
+                tableName: order.tableName,
+                guestCount: order.guestCount,
+                status: order.status,
+                grandTotal: order.grandTotal,
+                orderedAt: order.orderedAt,
+                receivedAt: now,
+              },
+            });
+
+          await tx
+            .delete(posOrderHistoryItems)
+            .where(eq(posOrderHistoryItems.orderId, order.orderId));
+
+          if (order.items.length > 0) {
+            await tx.insert(posOrderHistoryItems).values(
+              order.items.map((item) => ({
+                orderId: order.orderId,
+                title: item.title,
+                quantity: item.quantity,
+                price: item.price,
+              }))
+            );
+          }
+        }
+      });
+    }
+
     revalidatePath("/POS");
+    revalidatePath("/Dashboard/POS");
 
     return NextResponse.json(
       {
         success: true,
         message: "Shift synced",
         status: normalizedStatus,
+        ordersProcessed: orders.length,
       },
       { status: 200 }
     );

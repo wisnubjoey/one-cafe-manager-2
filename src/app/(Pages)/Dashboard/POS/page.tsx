@@ -1,7 +1,10 @@
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
+import { connection } from "next/server";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { PosConnectionBadge } from "./pos-connection-badge";
+import { OrderHistoryTable } from "./order-history-table";
+import { getOrderHistory, getTodayOmzet } from "./actions";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -22,6 +25,10 @@ const posTheme = {
 
 const cardCrisp =
   "rounded-xl border border-[#E5E7EB] bg-white transition-colors duration-150 hover:border-[#111111]";
+
+function formatRupiah(value: number) {
+  return `Rp ${new Intl.NumberFormat("id-ID").format(value)}`;
+}
 
 const paymentMethods = [
   {
@@ -75,67 +82,81 @@ const topMenus = [
   },
 ] as const;
 
-const transactions = [
-  {
-    id: "#TRX-048",
-    time: "12:28",
-    method: "QRIS",
-    total: "Rp 81.000",
-    badgeClassName:
-      "border border-[#14532D]/25 bg-[#14532D]/10 text-[#14532D]",
-  },
-  {
-    id: "#TRX-047",
-    time: "12:21",
-    method: "Tunai",
-    total: "Rp 60.000",
-    badgeClassName: "bg-[#111111] text-white",
-  },
-  {
-    id: "#TRX-046",
-    time: "12:14",
-    method: "QRIS",
-    total: "Rp 56.000",
-    badgeClassName:
-      "border border-[#14532D]/25 bg-[#14532D]/10 text-[#14532D]",
-  },
-  {
-    id: "#TRX-045",
-    time: "12:05",
-    method: "Debit",
-    total: "Rp 114.000",
-    badgeClassName:
-      "border border-[#E5E7EB] bg-[#FAFAFA] text-[#111111]",
-  },
-  {
-    id: "#TRX-044",
-    time: "11:53",
-    method: "Tunai",
-    total: "Rp 53.000",
-    badgeClassName: "bg-[#111111] text-white",
-  },
-  {
-    id: "#TRX-043",
-    time: "11:42",
-    method: "QRIS",
-    total: "Rp 84.000",
-    badgeClassName:
-      "border border-[#14532D]/25 bg-[#14532D]/10 text-[#14532D]",
-  },
-] as const;
+function OrderHistorySkeleton() {
+  return (
+    <section
+      aria-label="Memuat Order History"
+      className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white"
+    >
+      <div className="flex items-center justify-between border-b border-[#E5E7EB] px-6 py-4">
+        <div>
+          <div className="h-4 w-40 animate-pulse rounded bg-gray-200" />
+          <div className="mt-2 h-3 w-56 animate-pulse rounded bg-gray-100" />
+        </div>
+        <div className="h-3 w-14 animate-pulse rounded bg-gray-100" />
+      </div>
+      <div className="space-y-3 px-6 py-5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-10 animate-pulse rounded bg-gray-100" />
+        ))}
+      </div>
+    </section>
+  );
+}
 
-const receiptItems = [
-  {
-    name: "Es Kopi Susu Gula Aren",
-    quantity: "2 x Rp 28.000",
-    total: "Rp 56.000",
-  },
-  {
-    name: "Butter Croissant",
-    quantity: "1 x Rp 25.000",
-    total: "Rp 25.000",
-  },
-] as const;
+function OmzetCardSkeleton() {
+  return (
+    <div className={cn(cardCrisp, "flex flex-col justify-between p-6")}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+          Total Omzet
+        </span>
+        <span className="h-2 w-2 rounded-full bg-[#14532D]" />
+      </div>
+      <div className="mt-4 mb-2">
+        <div className="h-10 w-44 animate-pulse rounded bg-gray-200" />
+      </div>
+      <div className="h-3 w-56 animate-pulse rounded bg-gray-100" />
+    </div>
+  );
+}
+
+async function TotalOmzetCard() {
+  await connection();
+  const omzet = await getTodayOmzet();
+
+  return (
+    <div className={cn(cardCrisp, "flex flex-col justify-between p-6")}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
+          Total Omzet
+        </span>
+        <span className="h-2 w-2 rounded-full bg-[#14532D]" />
+      </div>
+      <div className="mt-4 mb-2">
+        <p className="font-mono text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
+          {formatRupiah(omzet.total)}
+        </p>
+      </div>
+      <p className="text-xs text-gray-500">
+        {omzet.success
+          ? "Akumulasi penjualan aktif pada terminal ini"
+          : omzet.error ?? "Gagal mengambil total omzet"}
+      </p>
+    </div>
+  );
+}
+
+async function OrderHistorySection() {
+  await connection();
+  const orderHistory = await getOrderHistory(10, { todayOnly: true });
+  return (
+    <OrderHistoryTable
+      orders={orderHistory.data}
+      error={orderHistory.success ? undefined : orderHistory.error}
+    />
+  );
+}
 
 export default function DashboardPOSPage() {
   return (
@@ -176,22 +197,9 @@ export default function DashboardPOSPage() {
           aria-label="Ringkasan Utama"
           className="grid grid-cols-1 gap-5 md:grid-cols-2"
         >
-          <div className={cn(cardCrisp, "flex flex-col justify-between p-6")}>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
-                Total Omzet
-              </span>
-              <span className="h-2 w-2 rounded-full bg-[#14532D]" />
-            </div>
-            <div className="mt-4 mb-2">
-              <p className="font-mono text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
-                Rp 2.485.000
-              </p>
-            </div>
-            <p className="text-xs text-gray-500">
-              Akumulasi penjualan aktif pada terminal ini
-            </p>
-          </div>
+          <Suspense fallback={<OmzetCardSkeleton />}>
+            <TotalOmzetCard />
+          </Suspense>
 
           <div className={cn(cardCrisp, "flex flex-col justify-between p-6")}>
             <div className="flex items-center justify-between">
@@ -291,155 +299,10 @@ export default function DashboardPOSPage() {
           </div>
         </section>
 
-        {/* Latest transactions */}
-        <section
-          aria-label="Transaksi Terbaru"
-          className={cn(cardCrisp, "overflow-hidden")}
-        >
-          <div className="flex items-center justify-between border-b border-[#E5E7EB] px-6 py-4">
-            <div>
-              <h2 className="text-base font-bold text-[#111111]">
-                Transaksi Terbaru
-              </h2>
-              <p className="mt-0.5 text-xs text-gray-500">
-                Klik baris transaksi untuk melihat rincian struk
-              </p>
-            </div>
-            <span className="font-mono text-xs text-gray-500">6 Terakhir</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#FAFAFA] text-[11px] font-bold tracking-wider text-gray-500 uppercase">
-                  <th className="px-6 py-3">No. Struk</th>
-                  <th className="px-6 py-3">Waktu</th>
-                  <th className="px-6 py-3">Metode</th>
-                  <th className="px-6 py-3 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E7EB] text-xs">
-                {transactions.map((transaction) => (
-                  <tr
-                    key={transaction.id}
-                    className="cursor-pointer transition hover:bg-[#FAFAFA]"
-                  >
-                    <td className="px-6 py-3.5 font-mono font-semibold whitespace-nowrap text-[#111111]">
-                      {transaction.id}
-                    </td>
-                    <td className="px-6 py-3.5 font-mono whitespace-nowrap text-gray-500">
-                      {transaction.time}
-                    </td>
-                    <td className="px-6 py-3.5 whitespace-nowrap">
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-md px-2.5 py-0.5 font-mono text-[11px] font-semibold",
-                          transaction.badgeClassName
-                        )}
-                      >
-                        {transaction.method}
-                      </span>
-                    </td>
-                    <td className="px-6 py-3.5 text-right font-mono font-bold whitespace-nowrap text-[#111111]">
-                      {transaction.total}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <Suspense fallback={<OrderHistorySkeleton />}>
+          <OrderHistorySection />
+        </Suspense>
       </main>
-
-      {/* Receipt detail modal (static, hidden until wired up) */}
-      <div
-        id="receiptModal"
-        className="fixed inset-0 z-50 hidden bg-black/40 p-4 backdrop-blur-[1px]"
-      >
-        <div className="flex h-full items-center justify-center">
-          <div className="w-full max-w-sm overflow-hidden rounded-xl border-2 border-[#111111] bg-white shadow-xl">
-            <div className="flex items-center justify-between bg-[#111111] px-5 py-3.5 text-white">
-              <span className="font-mono text-xs font-bold tracking-wider uppercase">
-                Detail Struk
-              </span>
-              <button
-                type="button"
-                className="cursor-pointer p-1 text-gray-300 hover:text-white"
-                aria-label="Tutup"
-              >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="space-y-4 p-5">
-              <div className="border-b border-dashed border-[#111111] pb-3 text-center">
-                <p className="text-sm font-extrabold text-[#111111]">
-                  KOPI KALA &mdash; TERMINAL 01
-                </p>
-                <p className="mt-1 font-mono text-xs font-bold text-[#14532D]">
-                  #TRX-048
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] text-gray-500">
-                  12:28 WITA
-                </p>
-              </div>
-
-              <div className="space-y-2.5 border-b border-dashed border-[#111111] pb-3 text-xs">
-                {receiptItems.map((item) => (
-                  <div
-                    key={item.name}
-                    className="flex items-start justify-between gap-2"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#111111]">{item.name}</p>
-                      <p className="font-mono text-[11px] text-gray-500">
-                        {item.quantity}
-                      </p>
-                    </div>
-                    <span className="font-mono font-semibold text-[#111111]">
-                      {item.total}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-1.5 font-mono text-xs">
-                <div className="flex justify-between text-gray-500">
-                  <span>Metode Bayar</span>
-                  <span className="font-sans font-semibold text-[#111111]">
-                    QRIS
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1 text-sm font-bold text-[#111111]">
-                  <span>TOTAL</span>
-                  <span>Rp 81.000</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end border-t border-[#E5E7EB] bg-[#FAFAFA] px-5 py-3">
-              <button
-                type="button"
-                className="w-full cursor-pointer rounded-lg bg-[#111111] py-2 text-xs font-semibold text-white transition hover:bg-[#14532D]"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
