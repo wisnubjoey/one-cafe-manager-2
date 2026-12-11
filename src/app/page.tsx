@@ -2,7 +2,7 @@ export default function Home() {
   return (
     <main className="flex min-h-screen items-center justify-center p-8">
       <h1 className="text-3xl font-semibold tracking-tight text-neutral-800">
-        hello world
+        hello worlds
       </h1>
     </main>
   );
