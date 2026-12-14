@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { OrderHistoryDTO } from "./actions";
@@ -65,10 +66,18 @@ export function OrderHistoryTable({
   orders,
   error,
   live = true,
+  page,
+  pageSize,
+  total,
+  basePath = "/Dashboard/Order-History",
 }: {
   orders: OrderHistoryDTO[];
   error?: string;
   live?: boolean;
+  page?: number;
+  pageSize?: number;
+  total?: number;
+  basePath?: string;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<OrderHistoryDTO | null>(null);
@@ -81,6 +90,17 @@ export function OrderHistoryTable({
 
     return () => clearInterval(intervalId);
   }, [router, live]);
+
+  const hasPagination = total !== undefined && pageSize !== undefined;
+  const currentPage = page ?? 1;
+  const totalPages = hasPagination ? Math.max(1, Math.ceil(total / pageSize)) : 1;
+  const rangeStart =
+    hasPagination && total > 0 ? (currentPage - 1) * pageSize + 1 : 0;
+  const rangeEnd = hasPagination ? Math.min(currentPage * pageSize, total) : 0;
+
+  function pageHref(target: number) {
+    return target <= 1 ? basePath : `${basePath}?page=${target}`;
+  }
 
   return (
     <>
@@ -98,7 +118,7 @@ export function OrderHistoryTable({
             </p>
           </div>
           <span className="font-mono text-xs text-gray-500">
-            {orders.length} Data
+            {total ?? orders.length} Data
           </span>
         </div>
 
@@ -163,6 +183,49 @@ export function OrderHistoryTable({
             </tbody>
           </table>
         </div>
+
+        {hasPagination ? (
+          <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-6 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <span className="font-mono text-gray-500">
+              Menampilkan {rangeStart}–{rangeEnd} dari {total} order
+            </span>
+            <div className="flex items-center gap-2">
+              {currentPage > 1 ? (
+                <Link
+                  href={pageHref(currentPage - 1)}
+                  className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 font-semibold text-[#111111] transition hover:border-[#111111] hover:bg-[#FAFAFA]"
+                >
+                  ← Sebelumnya
+                </Link>
+              ) : (
+                <span
+                  aria-disabled="true"
+                  className="cursor-not-allowed rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] px-3 py-1.5 font-semibold text-gray-300"
+                >
+                  ← Sebelumnya
+                </span>
+              )}
+              <span className="font-mono text-gray-500">
+                Halaman {currentPage} dari {totalPages}
+              </span>
+              {currentPage < totalPages ? (
+                <Link
+                  href={pageHref(currentPage + 1)}
+                  className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 font-semibold text-[#111111] transition hover:border-[#111111] hover:bg-[#FAFAFA]"
+                >
+                  Berikutnya →
+                </Link>
+              ) : (
+                <span
+                  aria-disabled="true"
+                  className="cursor-not-allowed rounded-lg border border-[#E5E7EB] bg-[#FAFAFA] px-3 py-1.5 font-semibold text-gray-300"
+                >
+                  Berikutnya →
+                </span>
+              )}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {selected ? (
