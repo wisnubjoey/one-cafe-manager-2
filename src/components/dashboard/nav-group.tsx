@@ -15,6 +15,11 @@ import {
 } from "@/components/ui/sidebar";
 import type { SidebarNavGroup } from "@/components/dashboard/app-shared";
 import { ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
+
+function isInternalPath(path?: string) {
+	return Boolean(path?.startsWith("/"));
+}
 
 export function NavGroup({
 	label,
@@ -53,10 +58,17 @@ export function NavGroup({
 														asChild
 														isActive={subItem.path === pathname}
 													>
-														<a href={subItem.path}>
-															{subItem.icon}
-															<span>{subItem.title}</span>
-														</a>
+														{isInternalPath(subItem.path) ? (
+															<Link href={subItem.path ?? "#"}>
+																{subItem.icon}
+																<span>{subItem.title}</span>
+															</Link>
+														) : (
+															<a href={subItem.path ?? "#"}>
+																{subItem.icon}
+																<span>{subItem.title}</span>
+															</a>
+														)}
 													</SidebarMenuSubButton>
 												</SidebarMenuSubItem>
 											))}
@@ -65,10 +77,17 @@ export function NavGroup({
 								</>
 							) : (
 								<SidebarMenuButton asChild isActive={item.path === pathname}>
-									<a href={item.path}>
-										{item.icon}
-										<span>{item.title}</span>
-									</a>
+									{isInternalPath(item.path) ? (
+										<Link href={item.path ?? "#"}>
+											{item.icon}
+											<span>{item.title}</span>
+										</Link>
+									) : (
+										<a href={item.path ?? "#"}>
+											{item.icon}
+											<span>{item.title}</span>
+										</a>
+									)}
 								</SidebarMenuButton>
 							)}
 						</SidebarMenuItem>

@@ -15,6 +15,7 @@ import {
 import { NavGroup } from "@/components/dashboard/nav-group";
 import { footerNavLinks, navGroups } from "@/components/dashboard/app-shared";
 import { LatestChange } from "@/components/dashboard/latest-change";
+import { ThemeToggle } from "@/components/dashboard/theme-toggle";
 import { PlusIcon, SearchIcon } from "lucide-react";
 
 export function AppSidebar({ pathname }: { pathname?: string }) {
@@ -78,6 +79,7 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
 						</SidebarMenuItem>
 					))}
 				</SidebarMenu>
+				<ThemeToggle />
 			</SidebarFooter>
 		</Sidebar>
 	);
