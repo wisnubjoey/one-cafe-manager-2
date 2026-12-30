@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { OrderHistoryTable } from "../POS/order-history-table";
-import { getOrderHistory } from "../POS/actions";
+import { getOrderHistory, getOrderHistoryMeta } from "../POS/actions";
 
 export const metadata: Metadata = {
   title: "Order History",
@@ -29,6 +29,15 @@ const posTheme = {
 
 const cardCrisp =
   "rounded-xl border border-[#E5E7EB] bg-white transition-colors duration-150 hover:border-[#111111]";
+
+const PAGE_SIZE = 10;
+
+function parsePage(value: string | string[] | undefined, totalPages: number) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = Number.parseInt(raw ?? "1", 10);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.min(Math.max(1, parsed), totalPages);
+}
 
 function OrderHistorySkeleton() {
   return (
@@ -67,16 +76,23 @@ function OrderHistorySkeleton() {
   );
 }
 
-async function OrderHistoryContent() {
-  const result = await getOrderHistory(50);
+async function OrderHistoryContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = await searchParams;
+  const meta = await getOrderHistoryMeta();
+  const totalPages = Math.max(1, Math.ceil(meta.totalOrders / PAGE_SIZE));
+  const currentPage = parsePage(params.page, totalPages);
+  const result = await getOrderHistory(PAGE_SIZE, {
+    offset: (currentPage - 1) * PAGE_SIZE,
+  });
   const orders = result.data;
 
-  const totalOrders = orders.length;
-  const totalItems = orders.reduce(
-    (sum, order) => sum + order.items.reduce((s, item) => s + item.quantity, 0),
-    0
-  );
-  const paidOrders = orders.filter((order) => order.status === "PAID").length;
+  const totalOrders = meta.totalOrders;
+  const totalItems = meta.totalItems;
+  const paidOrders = meta.paidOrders;
 
   return (
     <div className="space-y-6">
@@ -140,12 +156,19 @@ async function OrderHistoryContent() {
         orders={orders}
         error={result.success ? undefined : result.error}
         live={false}
+        page={currentPage}
+        pageSize={PAGE_SIZE}
+        total={totalOrders}
       />
     </div>
   );
 }
 
-export default function DashboardOrderHistoryPage() {
+export default function DashboardOrderHistoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   return (
     <div
       className={cn(
@@ -161,14 +184,14 @@ export default function DashboardOrderHistoryPage() {
             Order History
           </h1>
           <p className="text-xs font-medium text-gray-500">
-            Riwayat order dari POS &bull; 50 data terbaru
+            Riwayat order dari POS
           </p>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-8 sm:px-6">
         <Suspense fallback={<OrderHistorySkeleton />}>
-          <OrderHistoryContent />
+          <OrderHistoryContent searchParams={searchParams} />
         </Suspense>
       </main>
     </div>

@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Restaurant Floor Plan — Custom Layout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            box-sizing: border-box;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #EFECE6;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+
+        #labels-container {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .table-badge {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .table-badge:hover {
+            transform: translate(-50%, -108%) scale(1.05);
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 9999px;
+        }
+    </style>
+
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+
+    <!-- Viewport 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Floating Labels 2D di atas objek 3D -->
+    <div id="labels-container"></div>
+
+    <!-- Header & Kontrol Kamera -->
+    <header
+        class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <!-- Status & Ringkasan Meja -->
+        <div
+            class="pointer-events-auto bg-white/95 backdrop-blur-md border border-neutral-200 shadow-sm rounded-2xl px-4 py-3 flex items-center gap-5">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#14532D] animate-pulse"></span>
+                    <h1 class="text-sm font-bold tracking-tight text-neutral-900">RESTAURANT 3D FLOOR PLAN</h1>
+                </div>
+                <p class="text-xs text-neutral-500 mt-0.5">9 Meja &bull; Sofa L-Shape &bull; Gazebo VIP</p>
+            </div>
+
+            <div class="h-8 w-px bg-neutral-200 hidden sm:block"></div>
+
+            <div class="hidden sm:flex items-center gap-4 text-xs font-medium">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#14532D]"></span>
+                    <span class="text-neutral-600">Tersedia:</span>
+                    <span id="count-available" class="font-bold text-neutral-900">0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
+                    <span class="text-neutral-600">Terisi:</span>
+                    <span id="count-occupied" class="font-bold text-neutral-900">0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <span class="text-neutral-600">Dipesan:</span>
+                    <span id="count-reserved" class="font-bold text-neutral-900">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preset Kamera -->
+        <div
+            class="pointer-events-auto bg-white/95 backdrop-blur-md border border-neutral-200 shadow-sm rounded-2xl p-1.5 flex items-center gap-1">
+            <button onclick="setCameraPreset('isometric', this)"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 text-white transition">
+                Isometric 3D
+            </button>
+            <button onclick="setCameraPreset('top', this)"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition">
+                Top-Down (Denah)
+            </button>
+            <button onclick="setCameraPreset('sofa', this)"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition">
+                Area Sofa
+            </button>
+            <button onclick="setCameraPreset('gazebo', this)"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition">
+                Area Gazebo
+            </button>
+        </div>
+    </header>
+
+    <!-- Legenda Elemen Denah di Kiri Bawah -->
+    <div class="fixed bottom-4 left-4 z-20 pointer-events-none hidden md:flex flex-col gap-2">
+        <div
+            class="bg-white/95 backdrop-blur border border-neutral-200 rounded-xl px-3.5 py-2.5 text-[11px] text-neutral-600 shadow-sm flex items-center gap-4">
+            <span class="font-bold text-neutral-900">Elemen:</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#C69C72]"></span> Meja
+                (9)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]"></span> Sofa
+                Memanjang</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#15803D]"></span> Gazebo
+                VIP</span>
+            <span class="flex items-center gap-1.5"><span
+                    class="w-2.5 h-2.5 rounded-sm bg-[#D6D3CD] border border-neutral-400"></span> Tembok</span>
+        </div>
+        <div
+            class="bg-white/90 backdrop-blur border border-neutral-200 rounded-xl px-3.5 py-1.5 text-[11px] text-neutral-500 shadow-sm w-fit">
+            Klik Kiri + Geser: Putar &bull; Scroll: Zoom &bull; Klik Kanan + Geser: Geser Area &bull; Klik Meja/Gazebo:
+            Detail
+        </div>
+    </div>
+
+    <!-- Panel Detail Meja / Gazebo -->
+    <aside id="inspector-panel"
+        class="fixed top-20 right-4 bottom-4 w-80 max-w-[calc(100vw-2rem)] z-30 bg-white/95 backdrop-blur-md border border-neutral-200 shadow-xl rounded-2xl p-5 flex flex-col justify-between translate-x-[120%] transition-transform duration-300 ease-out">
+        <div class="overflow-y-auto pr-1">
+            <div class="flex items-start justify-between border-b border-neutral-200 pb-4">
+                <div>
+                    <span id="panel-zone"
+                        class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Area</span>
+                    <h2 id="panel-title" class="text-xl font-bold text-neutral-900 mt-0.5">Meja 01</h2>
+                    <p id="panel-capacity" class="text-xs text-neutral-500 mt-0.5">Kapasitas</p>
+                </div>
+                <button onclick="closeInspector()"
+                    class="w-8 h-8 rounded-xl border border-neutral-200 flex items-center justify-center text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Status Meja -->
+            <div class="mt-4">
+                <label class="text-xs font-semibold text-neutral-700 block mb-2">Status Spot</label>
+                <div class="grid grid-cols-3 gap-1.5 bg-neutral-100 p-1 rounded-xl">
+                    <button id="btn-status-available" onclick="updateSelectedTableStatus('available')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Tersedia
+                    </button>
+                    <button id="btn-status-occupied" onclick="updateSelectedTableStatus('occupied')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Terisi
+                    </button>
+                    <button id="btn-status-reserved" onclick="updateSelectedTableStatus('reserved')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Dipesan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Info Tamu -->
+            <div
+                class="mt-4 bg-neutral-50 border border-neutral-200/80 rounded-xl p-3 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] text-neutral-500">Keterangan / Tamu</p>
+                    <p id="panel-guest" class="text-xs font-bold text-neutral-900 mt-0.5">-</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[11px] text-neutral-500">Durasi / Jam</p>
+                    <p id="panel-duration" class="text-xs font-bold text-neutral-900 mt-0.5">-</p>
+                </div>
+            </div>
+
+            <!-- Pesanan Aktif -->
+            <div class="mt-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-neutral-700">Pesanan Aktif</span>
+                    <button onclick="addSampleOrder()" class="text-[11px] font-semibold text-[#14532D] hover:underline">
+                        + Tambah Menu
+                    </button>
+                </div>
+                <div id="panel-orders" class="space-y-2 max-h-48 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <div class="border-t border-neutral-200 pt-4 mt-4">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-neutral-500">Total Tagihan</span>
+                <span id="panel-total" class="text-base font-bold text-neutral-900">Rp 0</span>
+            </div>
+            <button onclick="clearTableOrders()"
+                class="w-full py-2.5 px-4 rounded-xl bg-[#14532D] hover:bg-[#0F3D22] text-white text-xs font-semibold transition shadow-sm">
+                Selesaikan & Kosongkan
+            </button>
+        </div>
+    </aside>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. DATA LAYOUT SESUAI GAMBAR SKETSA (9 MEJA BIRU + 1 GAZEBO HIJAU)
+        // =========================================================================
+        const spotsData = [
+            // --- BARIS ATAS (Di depan Sofa Merah Horizontal) ---
+            {
+                id: 'M-01',
+                name: 'Meja 01',
+                zone: 'Sofa Corner L',
+                type: 'table',
+                w: 1.45, d: 1.05,
+                seats: 3,
+                chairs: ['bottom', 'right'], // Sisi atas & kiri menempel sofa merah
+                x: -4.95, z: -4.95,
+                status: 'occupied',
+                guest: 'Raka & Dinda',
+                duration: '28 mnt',
+                orders: [
+                    { name: 'Iced Latte', qty: 2, price: 32000 },
+                    { name: 'Croissant Butter', qty: 1, price: 28000 }
+                ]
+            },
+            {
+                id: 'M-02',
+                name: 'Meja 02',
+                zone: 'Sofa Utara',
+                type: 'table',
+                w: 1.45, d: 1.05,
+                seats: 3,
+                chairs: ['bottom'], // Sisi atas menghadap sofa merah horizontal
+                x: -2.55, z: -4.95,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            },
+            {
+                id: 'M-03',
+                name: 'Meja 03',
+                zone: 'Sofa Utara',
+                type: 'table',
+                w: 1.45, d: 1.05,
+                seats: 3,
+                chairs: ['bottom'],
+                x: -0.15, z: -4.95,
+                status: 'reserved',
+                guest: 'Reservasi - Kak Ayu',
+                duration: '19:30 WITA',
+                orders: []
+            },
+
+            // --- KOLOM KIRI (Di samping Sofa Merah Vertikal) ---
+            {
+                id: 'M-04',
+                name: 'Meja 04',
+                zone: 'Sofa Barat',
+                type: 'table',
+                w: 1.45, d: 1.05,
+                seats: 3,
+                chairs: ['right'], // Sisi kiri menempel sofa merah vertikal
+                x: -4.95, z: -2.95,
+                status: 'occupied',
+                guest: 'Bima & Partner',
+                duration: '45 mnt',
+                orders: [
+                    { name: 'Americano', qty: 2, price: 25000 },
+                    { name: 'Truffle Fries', qty: 1, price: 38000 }
+                ]
+            },
+            {
+                id: 'M-05',
+                name: 'Meja 05',
+                zone: 'Sofa Barat',
+                type: 'table',
+                w: 1.45, d: 1.05,
+                seats: 3,
+                chairs: ['right'],
+                x: -4.95, z: -0.45,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            },
+
+            // --- AREA TENGAH-KANAN (2 Box Biru Kotak Besar di bawah Tembok) ---
+            {
+                id: 'M-06',
+                name: 'Meja 06',
+                zone: 'Main Dining',
+                type: 'table',
+                w: 1.75, d: 1.65,
+                seats: 4,
+                chairs: ['top', 'bottom', 'left', 'right'],
+                x: 0.75, z: -0.85,
+                status: 'occupied',
+                guest: 'Keluarga Hendra',
+                duration: '52 mnt',
+                orders: [
+                    { name: 'Nasi Goreng Spesial', qty: 2, price: 48000 },
+                    { name: 'Chicken Katsu Curry', qty: 2, price: 54000 },
+                    { name: 'Lychee Tea', qty: 4, price: 24000 }
+                ]
+            },
+            {
+                id: 'M-07',
+                name: 'Meja 07',
+                zone: 'Main Dining',
+                type: 'table',
+                w: 1.75, d: 1.65,
+                seats: 4,
+                chairs: ['top', 'bottom', 'left', 'right'],
+                x: 4.55, z: -0.85,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            },
+
+            // --- AREA KANAN BAWAH (2 Box Biru Persegi Panjang sejajar Gazebo) ---
+            {
+                id: 'M-08',
+                name: 'Meja 08',
+                zone: 'South Dining',
+                type: 'table',
+                w: 1.95, d: 1.15,
+                seats: 4,
+                chairs: ['top2', 'bottom2'],
+                x: 0.95, z: 4.45,
+                status: 'reserved',
+                guest: 'Reservasi - Pak Wayan',
+                duration: '20:00 WITA',
+                orders: []
+            },
+            {
+                id: 'M-09',
+                name: 'Meja 09',
+                zone: 'South Dining',
+                type: 'table',
+                w: 1.95, d: 1.15,
+                seats: 4,
+                chairs: ['top2', 'bottom2'],
+                x: 4.55, z: 4.45,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            },
+
+            // --- SUDUT KIRI BAWAH (Box Hijau = Gazebo) ---
+            {
+                id: 'GZ-01',
+                name: 'Gazebo 01',
+                zone: 'Gazebo VIP (Garden)',
+                type: 'gazebo',
+                w: 4.2, d: 4.2,
+                seats: 6,
+                chairs: [],
+                x: -4.95, z: 4.55,
+                status: 'occupied',
+                guest: 'Grup Arisan Ibu Sari',
+                duration: '1 jam 10 mnt',
+                orders: [
+                    { name: 'Paket Bancakan 6 Pax', qty: 1, price: 320000 },
+                    { name: 'Es Kelapa Muda', qty: 6, price: 22000 }
+                ]
+            }
+        ];
+
+        const STATUS_COLORS = {
+            available: { hex: 0x14532D, css: '#14532D', label: 'Tersedia' },
+            occupied: { hex: 0x111827, css: '#111827', label: 'Terisi' },
+            reserved: { hex: 0xD97706, css: '#D97706', label: 'Dipesan' }
+        };
+
+        let selectedId = null;
+        let hoveredId = null;
+        const spotObjects = {};
+        const interactiveMeshes = [];
+
+        // =========================================================================
+        // 2. SCENE, CAMERA & RENDERER
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const labelsContainer = document.getElementById('labels-container');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#EFECE6');
+        scene.fog = new THREE.Fog('#EFECE6', 22, 44);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 13.5, 14.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2.2;
+        controls.minDistance = 6;
+        controls.maxDistance = 30;
+        controls.target.set(0, 0.3, 0);
+
+        let cameraTransition = null;
+        controls.addEventListener('start', () => {
+            cameraTransition = null;
+        });
+
+        // =========================================================================
+        // 3. PENCAHAYAAN
+        // =========================================================================
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd8d0c3, 0.9);
+        hemiLight.position.set(0, 18, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff9f0, 1.3);
+        dirLight.position.set(8, 16, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 36;
+        const d = 11;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // =========================================================================
+        // 4. ARSITEKTUR DENAH: LANTAI, TEMBOK (KANAN ATAS), & SOFA MERAH (L-SHAPE)
+        // =========================================================================
+        function createTextSignTexture(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#E5E1D8';
+            ctx.fillRect(0, 0, 512, 256);
+
+            ctx.strokeStyle = '#A8A29E';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(12, 12, 488, 232);
+
+            ctx.fillStyle = '#292524';
+            ctx.font = 'bold 74px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 128);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function buildFloorAndStructures() {
+            // 1. Lantai Utama (14.6 x 13.8 menyesuaikan proporsi outer box pada gambar)
+            const floorW = 14.6;
+            const floorD = 13.8;
+
+            const floor = new THREE.Mesh(
+                new THREE.BoxGeometry(floorW, 0.3, floorD),
+                new THREE.MeshStandardMaterial({ color: 0xFAF8F5, roughness: 0.85 })
+            );
+            floor.position.y = -0.15;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Bingkai luar lantai (menggambarkan garis batas luar biru)
+            const borderFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(floorW + 0.32, 0.34, floorD + 0.32),
+                new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.6 })
+            );
+            borderFrame.position.y = -0.18;
+            borderFrame.receiveShadow = true;
+            scene.add(borderFrame);
+
+            // Grid lantai halus
+            const grid = new THREE.GridHelper(13.6, 26, 0xDFDBD2, 0xEAE6DD);
+            grid.position.y = 0.004;
+            scene.add(grid);
+
+            // 2. TEMBOK (Box Kanan Atas bertuliskan "TEMBOK")
+            // Posisi sesuai gambar: x dari +1.25 sampai +7.25 (lebar 6.0), z dari -6.85 sampai -3.15 (kedalaman 3.7)
+            const tembokW = 6.0;
+            const tembokD = 3.7;
+            const tembokH = 1.65;
+            const tembokX = 4.25;
+            const tembokZ = -5.0;
+
+            const wallGroup = new THREE.Group();
+            wallGroup.position.set(tembokX, 0, tembokZ);
+
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: 0xDDD8CE,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+
+            const wallTopMat = new THREE.MeshStandardMaterial({
+                map: createTextSignTexture('TEMBOK'),
+                roughness: 0.7
+            });
+
+            // Multi-material agar bagian atas menampilkan label "TEMBOK" yang jelas dari atas/isometric
+            const wallMaterials = [
+                wallMat, // right
+                wallMat, // left
+                wallTopMat, // top
+                wallMat, // bottom
+                wallMat, // front
+                wallMat  // back
+            ];
+
+            const wallMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(tembokW, tembokH, tembokD),
+                wallMaterials
+            );
+            wallMesh.position.y = tembokH / 2;
+            wallMesh.castShadow = true;
+            wallMesh.receiveShadow = true;
+            wallGroup.add(wallMesh);
+
+            // List plin gelap di dasar tembok
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(tembokW + 0.06, 0.14, tembokD + 0.06),
+                new THREE.MeshStandardMaterial({ color: 0x27272A, roughness: 0.6 })
+            );
+            plinth.position.y = 0.07;
+            wallGroup.add(plinth);
+
+            scene.add(wallGroup);
+
+            // 3. SOFA MEMANJANG L-SHAPE (Box Merah di Atas & Kiri)
+            buildRedBanquetteSofa();
+        }
+
+        function buildRedBanquetteSofa() {
+            const sofaGroup = new THREE.Group();
+
+            const redLeatherMat = new THREE.MeshStandardMaterial({
+                color: 0xB91C1C, // Merah elegan sesuai box merah di gambar
+                roughness: 0.55,
+                metalness: 0.05
+            });
+            const redBackMat = new THREE.MeshStandardMaterial({
+                color: 0x991B1B,
+                roughness: 0.6
+            });
+            const baseWoodMat = new THREE.MeshStandardMaterial({
+                color: 0x18181B,
+                roughness: 0.6
+            });
+
+            // A. Bagian Sofa Horizontal Atas: x dari -7.25 sampai +1.15 (lebar 8.4), z di -6.38
+            const topW = 8.4;
+            const topD = 0.82;
+            const topX = -3.05;
+            const topZ = -6.38;
+
+            // Base kaki sofa atas
+            const topBase = new THREE.Mesh(new THREE.BoxGeometry(topW, 0.18, topD - 0.08), baseWoodMat);
+            topBase.position.set(topX, 0.09, topZ);
+            topBase.castShadow = true;
+            sofaGroup.add(topBase);
+
+            // Dudukan sofa atas (dibagi beberapa segmen bantal)
+            const topSeat = new THREE.Mesh(new THREE.BoxGeometry(topW, 0.28, topD), redLeatherMat);
+            topSeat.position.set(topX, 0.32, topZ);
+            topSeat.castShadow = true;
+            topSeat.receiveShadow = true;
+            sofaGroup.add(topSeat);
+
+            // Sandaran punggung sofa atas (menempel tepi atas z = -6.7)
+            const topBack = new THREE.Mesh(new THREE.BoxGeometry(topW, 0.55, 0.22), redBackMat);
+            topBack.position.set(topX, 0.65, topZ - (topD / 2) + 0.11);
+            topBack.castShadow = true;
+            sofaGroup.add(topBack);
+
+            // B. Bagian Sofa Vertikal Kiri: x di -6.84, z dari -6.0 sampai +0.75 (panjang 6.75)
+            const leftW = 0.82;
+            const leftD = 6.75;
+            const leftX = -6.84;
+            const leftZ = -2.62;
+
+            const leftBase = new THREE.Mesh(new THREE.BoxGeometry(leftW - 0.08, 0.18, leftD), baseWoodMat);
+            leftBase.position.set(leftX, 0.09, leftZ);
+            leftBase.castShadow = true;
+            sofaGroup.add(leftBase);
+
+            const leftSeat = new THREE.Mesh(new THREE.BoxGeometry(leftW, 0.28, leftD), redLeatherMat);
+            leftSeat.position.set(leftX, 0.32, leftZ);
+            leftSeat.castShadow = true;
+            leftSeat.receiveShadow = true;
+            sofaGroup.add(leftSeat);
+
+            // Sandaran punggung sofa kiri (menempel tepi kiri x = -7.14)
+            const leftBack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.55, leftD + 0.82), redBackMat);
+            leftBack.position.set(leftX - (leftW / 2) + 0.11, 0.65, leftZ - 0.41);
+            leftBack.castShadow = true;
+            sofaGroup.add(leftBack);
+
+            scene.add(sofaGroup);
+        }
+
+        // =========================================================================
+        // 5. PEMBUAT MEJA, KURSI, & GAZEBO HIJAU
+        // =========================================================================
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0xC69C72, roughness: 0.55 });
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.45, metalness: 0.5 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0x27272A, roughness: 0.8 });
+        const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.2 });
+
+        function createChair() {
+            const chair = new THREE.Group();
+
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.07, 0.45), cushionMat);
+            seat.position.y = 0.46;
+            seat.castShadow = true;
+            seat.receiveShadow = true;
+            chair.add(seat);
+
+            const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.36, 0.06), woodMat);
+            backrest.position.set(0, 0.67, -0.195);
+            backrest.castShadow = true;
+            chair.add(backrest);
+
+            const legGeo = new THREE.CylinderGeometry(0.02, 0.018, 0.46, 8);
+            [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, darkMetalMat);
+                leg.position.set(lx, 0.23, lz);
+                leg.castShadow = true;
+                chair.add(leg);
+            });
+
+            return chair;
+        }
+
+        function createTableware(w, d) {
+            const props = new THREE.Group();
+            const offsets = [
+                [-w * 0.24, -d * 0.2],
+                [w * 0.24, d * 0.2],
+                [-w * 0.2, d * 0.22]
+            ];
+            offsets.forEach(([px, pz]) => {
+                const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.02, 20), ceramicMat);
+                plate.position.set(px, 0.79, pz);
+                plate.castShadow = true;
+                props.add(plate);
+
+                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.09, 16), ceramicMat);
+                cup.position.set(px + 0.14, 0.825, pz - 0.05);
+                cup.castShadow = true;
+                props.add(cup);
+            });
+            return props;
+        }
+
+        function createTableSpot(spot) {
+            const group = new THREE.Group();
+            group.position.set(spot.x, 0, spot.z);
+
+            // Ring status di lantai
+            const ringW = spot.w + 0.45;
+            const ringD = spot.d + 0.45;
+            const ringGeo = new THREE.RingGeometry(Math.max(ringW, ringD) * 0.52, Math.max(ringW, ringD) * 0.56, 48);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: STATUS_COLORS[spot.status].hex,
+                side: THREE.DoubleSide
+            });
+            const statusRing = new THREE.Mesh(ringGeo, ringMat);
+            statusRing.rotation.x = -Math.PI / 2;
+            statusRing.position.y = 0.012;
+            group.add(statusRing);
+
+            // Daun Meja (Box Biru -> Meja Kayu)
+            const topMesh = new THREE.Mesh(new THREE.BoxGeometry(spot.w, 0.06, spot.d), woodMat);
+            topMesh.position.y = 0.75;
+            topMesh.castShadow = true;
+            topMesh.receiveShadow = true;
+            group.add(topMesh);
+
+            // Kaki Meja Tengah
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.75, 16), darkMetalMat);
+            pole.position.y = 0.375;
+            pole.castShadow = true;
+            group.add(pole);
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.55), darkMetalMat);
+            base.position.y = 0.015;
+            group.add(base);
+
+            // Penempatan Kursi sesuai arah terbuka (tidak tabrakan dengan sofa merah)
+            const halfW = spot.w / 2 + 0.24;
+            const halfD = spot.d / 2 + 0.24;
+
+            spot.chairs.forEach(pos => {
+                if (pos === 'top') {
+                    const c = createChair();
+                    c.position.set(0, 0, -halfD);
+                    c.rotation.y = 0;
+                    group.add(c);
+                } else if (pos === 'bottom') {
+                    const c = createChair();
+                    c.position.set(0, 0, halfD);
+                    c.rotation.y = Math.PI;
+                    group.add(c);
+                } else if (pos === 'left') {
+                    const c = createChair();
+                    c.position.set(-halfW, 0, 0);
+                    c.rotation.y = Math.PI / 2;
+                    group.add(c);
+                } else if (pos === 'right') {
+                    const c = createChair();
+                    c.position.set(halfW, 0, 0);
+                    c.rotation.y = -Math.PI / 2;
+                    group.add(c);
+                } else if (pos === 'top2') {
+                    [-0.48, 0.48].forEach(ox => {
+                        const c = createChair();
+                        c.position.set(ox, 0, -halfD);
+                        c.rotation.y = 0;
+                        group.add(c);
+                    });
+                } else if (pos === 'bottom2') {
+                    [-0.48, 0.48].forEach(ox => {
+                        const c = createChair();
+                        c.position.set(ox, 0, halfD);
+                        c.rotation.y = Math.PI;
+                        group.add(c);
+                    });
+                }
+            });
+
+            // Peralatan makan saat terisi
+            const propsGroup = createTableware(spot.w, spot.d);
+            propsGroup.visible = spot.status === 'occupied';
+            group.add(propsGroup);
+
+            // Hitbox klik
+            const hitbox = new THREE.Mesh(
+                new THREE.BoxGeometry(spot.w + 0.6, 1.1, spot.d + 0.6),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitbox.position.y = 0.55;
+            hitbox.userData = { spotId: spot.id };
+            group.add(hitbox);
+            interactiveMeshes.push(hitbox);
+
+            // Floating Badge
+            const badge = document.createElement('div');
+            badge.className = 'table-badge';
+            badge.onclick = () => selectSpot(spot.id);
+            labelsContainer.appendChild(badge);
+
+            spotObjects[spot.id] = {
+                group,
+                statusRing,
+                propsGroup,
+                badge,
+                anchorPos: new THREE.Vector3(spot.x, 1.25, spot.z)
+            };
+
+            updateBadgeHTML(spot);
+            scene.add(group);
+        }
+
+        // =========================================================================
+        // 6. PEMBUAT GAZEBO HIJAU DI SUDUT KIRI-BAWAH (GZ-01)
+        // =========================================================================
+        function createGazeboSpot(spot) {
+            const group = new THREE.Group();
+            group.position.set(spot.x, 0, spot.z);
+
+            const gw = spot.w; // 4.2
+            const gd = spot.d; // 4.2
+
+            // 1. Border Status Hijau di sekeliling Gazebo
+            const borderMat = new THREE.MeshBasicMaterial({ color: STATUS_COLORS[spot.status].hex });
+            const statusRing = new THREE.Mesh(
+                new THREE.BoxGeometry(gw + 0.25, 0.04, gd + 0.25),
+                borderMat
+            );
+            statusRing.position.y = 0.02;
+            group.add(statusRing);
+
+            // 2. Dek Lantai Kayu Gazebo
+            const deckMat = new THREE.MeshStandardMaterial({ color: 0x8C5E35, roughness: 0.75 });
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.18, gd), deckMat);
+            deck.position.y = 0.11;
+            deck.castShadow = true;
+            deck.receiveShadow = true;
+            group.add(deck);
+
+            // 3. Tanaman Hias Hijau di sudut luar Gazebo (merepresentasikan warna hijau gazebo)
+            const greenTrimMat = new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.8 });
+            const cornerOffsets = [
+                [-gw / 2 + 0.22, -gd / 2 + 0.22],
+                [gw / 2 - 0.22, -gd / 2 + 0.22],
+                [-gw / 2 + 0.22, gd / 2 - 0.22],
+                [gw / 2 - 0.22, gd / 2 - 0.22]
+            ];
+
+            // 4 Pilar Utama Gazebo
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x5C3A21, roughness: 0.7 });
+            const pillarH = 2.25;
+            cornerOffsets.forEach(([px, pz]) => {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, pillarH, 0.18), pillarMat);
+                pillar.position.set(px, 0.18 + pillarH / 2, pz);
+                pillar.castShadow = true;
+                group.add(pillar);
+
+                // Semak hijau dekoratif di kaki tiap pilar
+                const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), greenTrimMat);
+                bush.position.set(px, 0.35, pz);
+                bush.castShadow = true;
+                group.add(bush);
+            });
+
+            // Pagar Railing Rendah Gazebo (terbuka di sisi kanan untuk akses masuk)
+            const railTop = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.3, 0.12, 0.12), pillarMat);
+            railTop.position.set(0, 0.65, -gd / 2 + 0.22);
+            group.add(railTop);
+
+            const railBottom = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.3, 0.12, 0.12), pillarMat);
+            railBottom.position.set(0, 0.65, gd / 2 - 0.22);
+            group.add(railBottom);
+
+            const railLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, gd - 0.3), pillarMat);
+            railLeft.position.set(-gw / 2 + 0.22, 0.65, 0);
+            group.add(railLeft);
+
+            // 4. Meja Lesehan & Bantal Duduk di dalam Gazebo
+            const lowTable = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 1.3), woodMat);
+            lowTable.position.y = 0.56;
+            lowTable.castShadow = true;
+            group.add(lowTable);
+
+            const lowLeg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.36, 0.7), pillarMat);
+            lowLeg.position.y = 0.36;
+            group.add(lowLeg);
+
+            // 6 Bantal duduk lesehan mengelilingi meja gazebo
+            const pillowMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
+            const pillowCoords = [
+                [-0.55, -0.95], [0.55, -0.95],
+                [-0.55, 0.95], [0.55, 0.95],
+                [-1.25, 0], [1.25, 0]
+            ];
+            pillowCoords.forEach(([bx, bz]) => {
+                const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), pillowMat);
+                pillow.position.set(bx, 0.24, bz);
+                pillow.castShadow = true;
+                group.add(pillow);
+            });
+
+            // 5. Atap Rangka Pergola/Gazebo Semi-Transparan (agar isi gazebo tetap terlihat jelas dari kamera atas!)
+            const roofFrameGroup = new THREE.Group();
+            roofFrameGroup.position.y = 0.18 + pillarH;
+
+            // Balok keliling atap
+            const beamN = new THREE.Mesh(new THREE.BoxGeometry(gw + 0.3, 0.16, 0.16), pillarMat);
+            beamN.position.z = -gd / 2 + 0.1;
+            const beamS = new THREE.Mesh(new THREE.BoxGeometry(gw + 0.3, 0.16, 0.16), pillarMat);
+            beamS.position.z = gd / 2 - 0.1;
+            const beamW = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, gd + 0.3), pillarMat);
+            beamW.position.x = -gw / 2 + 0.1;
+            const beamE = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, gd + 0.3), pillarMat);
+            beamE.position.x = gw / 2 - 0.1;
+            roofFrameGroup.add(beamN, beamS, beamW, beamE);
+
+            // Rangka limas atap gazebo
+            const peakY = 0.95;
+            cornerOffsets.forEach(([px, pz]) => {
+                const start = new THREE.Vector3(px, 0.05, pz);
+                const end = new THREE.Vector3(0, peakY, 0);
+                const dir = new THREE.Vector3().subVectors(end, start);
+                const len = dir.length();
+                const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, len), pillarMat);
+                rafter.position.copy(start).add(end).multiplyScalar(0.5);
+                rafter.lookAt(end.clone().add(group.position).add(new THREE.Vector3(0, 0.18 + pillarH, 0)));
+                roofFrameGroup.add(rafter);
+            });
+
+            // Kanopi atap hijau tembus pandang lembut
+            const canopyGeo = new THREE.ConeGeometry(gw * 0.74, peakY, 4);
+            const canopyMat = new THREE.MeshStandardMaterial({
+                color: 0x15803D,
+                transparent: true,
+                opacity: 0.24,
+                roughness: 0.6,
+                side: THREE.DoubleSide
+            });
+            const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+            canopy.rotation.y = Math.PI / 4;
+            canopy.position.y = peakY / 2;
+            roofFrameGroup.add(canopy);
+
+            group.add(roofFrameGroup);
+
+            // Peralatan makan di meja gazebo
+            const propsGroup = createTableware(1.8, 1.3);
+            propsGroup.position.y = -0.18;
+            propsGroup.visible = spot.status === 'occupied';
+            group.add(propsGroup);
+
+            // Hitbox klik
+            const hitbox = new THREE.Mesh(
+                new THREE.BoxGeometry(gw, 2.4, gd),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitbox.position.y = 1.2;
+            hitbox.userData = { spotId: spot.id };
+            group.add(hitbox);
+            interactiveMeshes.push(hitbox);
+
+            // Floating Badge
+            const badge = document.createElement('div');
+            badge.className = 'table-badge';
+            badge.onclick = () => selectSpot(spot.id);
+            labelsContainer.appendChild(badge);
+
+            spotObjects[spot.id] = {
+                group,
+                statusRing,
+                propsGroup,
+                badge,
+                anchorPos: new THREE.Vector3(spot.x, 3.45, spot.z)
+            };
+
+            updateBadgeHTML(spot);
+            scene.add(group);
+        }
+
+        function updateBadgeHTML(spot) {
+            const obj = spotObjects[spot.id];
+            if (!obj) return;
+            const st = STATUS_COLORS[spot.status];
+            const isSelected = selectedId === spot.id;
+            const isGazebo = spot.type === 'gazebo';
+
+            obj.badge.innerHTML = `
+        <div class="px-2.5 py-1.5 rounded-xl shadow-md border transition-all flex items-center gap-2 ${isSelected
+                    ? 'bg-neutral-900 text-white border-neutral-900 scale-105 ring-2 ring-[#14532D]/40'
+                    : isGazebo
+                        ? 'bg-[#14532D] text-white border-[#14532D]'
+                        : 'bg-white/95 text-neutral-900 border-neutral-200'
+                }">
+          <span class="w-2 h-2 rounded-full ${isGazebo && !isSelected ? 'bg-emerald-300' : ''}" style="${isGazebo && !isSelected ? '' : `background-color: ${st.css}`}"></span>
+          <span class="text-xs font-bold tracking-tight">${isGazebo ? 'GAZEBO' : spot.id}</span>
+          <span class="text-[10px] font-medium ${isSelected || isGazebo ? 'text-neutral-200' : 'text-neutral-500'}">${spot.seats}p</span>
+        </div>
+      `;
+        }
+
+        // Bangun seluruh denah
+        buildFloorAndStructures();
+        spotsData.forEach(spot => {
+            if (spot.type === 'gazebo') {
+                createGazeboSpot(spot);
+            } else {
+                createTableSpot(spot);
+            }
+        });
+        refreshSummaryCounters();
+
+        // =========================================================================
+        // 7. INTERAKSI RAYCASTING & INSPECTOR UI
+        // =========================================================================
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        window.addEventListener('pointermove', (e) => {
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                hoveredId = intersects[0].object.userData.spotId;
+                document.body.style.cursor = 'pointer';
+            } else {
+                hoveredId = null;
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+            if (e.target.closest('aside') || e.target.closest('header') || e.target.closest('.table-badge')) return;
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                selectSpot(intersects[0].object.userData.spotId);
+            }
+        });
+
+        function formatRupiah(num) {
+            return 'Rp ' + num.toLocaleString('id-ID');
+        }
+
+        function refreshSummaryCounters() {
+            document.getElementById('count-available').textContent = spotsData.filter(t => t.status === 'available').length;
+            document.getElementById('count-occupied').textContent = spotsData.filter(t => t.status === 'occupied').length;
+            document.getElementById('count-reserved').textContent = spotsData.filter(t => t.status === 'reserved').length;
+        }
+
+        window.selectSpot = function (id) {
+            selectedId = id;
+            const spot = spotsData.find(t => t.id === id);
+            if (!spot) return;
+
+            spotsData.forEach(t => updateBadgeHTML(t));
+
+            cameraTransition = {
+                targetPos: new THREE.Vector3(spot.x + 2.8, spot.type === 'gazebo' ? 6.8 : 5.6, spot.z + 5.0),
+                targetLook: new THREE.Vector3(spot.x + 0.5, 0.4, spot.z)
+            };
+
+            renderInspector(spot);
+            document.getElementById('inspector-panel').classList.remove('translate-x-[120%]');
+        };
+
+        window.closeInspector = function () {
+            selectedId = null;
+            spotsData.forEach(t => updateBadgeHTML(t));
+            document.getElementById('inspector-panel').classList.add('translate-x-[120%]');
+        };
+
+        function renderInspector(spot) {
+            document.getElementById('panel-zone').textContent = spot.zone;
+            document.getElementById('panel-title').textContent = `${spot.name} (${spot.id})`;
+            document.getElementById('panel-capacity').textContent = `Kapasitas ${spot.seats} Orang • ${spot.type === 'gazebo' ? 'Paviliun Gazebo' : 'Meja Dining'}`;
+            document.getElementById('panel-guest').textContent = spot.guest;
+            document.getElementById('panel-duration').textContent = spot.duration;
+
+            ['available', 'occupied', 'reserved'].forEach(st => {
+                const btn = document.getElementById(`btn-status-${st}`);
+                btn.className = spot.status === st
+                    ? 'status-opt py-1.5 rounded-lg text-xs font-bold bg-white text-neutral-900 shadow-sm transition'
+                    : 'status-opt py-1.5 rounded-lg text-xs font-semibold text-neutral-500 hover:text-neutral-800 transition';
+            });
+
+            const ordersEl = document.getElementById('panel-orders');
+            if (spot.orders.length === 0) {
+                ordersEl.innerHTML = `
+          <div class="text-center py-6 border border-dashed border-neutral-200 rounded-xl">
+            <p class="text-xs text-neutral-400">Belum ada pesanan aktif</p>
+          </div>
+        `;
+            } else {
+                ordersEl.innerHTML = spot.orders.map(item => `
+          <div class="flex items-center justify-between bg-neutral-50 px-3 py-2 rounded-xl border border-neutral-100">
+            <div>
+              <p class="text-xs font-semibold text-neutral-900">${item.name}</p>
+              <p class="text-[11px] text-neutral-500">${item.qty}x @ ${formatRupiah(item.price)}</p>
+            </div>
+            <span class="text-xs font-bold text-neutral-900">${formatRupiah(item.qty * item.price)}</span>
+          </div>
+        `).join('');
+            }
+
+            const total = spot.orders.reduce((acc, item) => acc + item.qty * item.price, 0);
+            document.getElementById('panel-total').textContent = formatRupiah(total);
+        }
+
+        window.updateSelectedTableStatus = function (newStatus) {
+            if (!selectedId) return;
+            const spot = spotsData.find(t => t.id === selectedId);
+            if (!spot) return;
+
+            spot.status = newStatus;
+            if (newStatus === 'available') {
+                spot.guest = 'Siap Digunakan';
+                spot.duration = '-';
+                spot.orders = [];
+            } else if (newStatus === 'reserved' && spot.guest === 'Siap Digunakan') {
+                spot.guest = 'Reservasi Tamu';
+                spot.duration = '20:00 WITA';
+            } else if (newStatus === 'occupied' && spot.guest === 'Siap Digunakan') {
+                spot.guest = 'Walk-in Guest';
+                spot.duration = 'Baru saja';
+            }
+
+            const obj = spotObjects[spot.id];
+            obj.statusRing.material.color.setHex(STATUS_COLORS[newStatus].hex);
+            obj.propsGroup.visible = newStatus === 'occupied';
+
+            updateBadgeHTML(spot);
+            refreshSummaryCounters();
+            renderInspector(spot);
+        };
+
+        window.addSampleOrder = function () {
+            if (!selectedId) return;
+            const spot = spotsData.find(t => t.id === selectedId);
+            if (!spot) return;
+
+            const sampleMenus = [
+                { name: 'Iced Americano', price: 25000 },
+                { name: 'Matcha Latte', price: 34000 },
+                { name: 'Chicken Steak', price: 68000 },
+                { name: 'Calamari Rings', price: 36000 }
+            ];
+            const pick = sampleMenus[Math.floor(Math.random() * sampleMenus.length)];
+
+            if (spot.status !== 'occupied') {
+                updateSelectedTableStatus('occupied');
+            }
+
+            const existing = spot.orders.find(o => o.name === pick.name);
+            if (existing) existing.qty += 1;
+            else spot.orders.push({ name: pick.name, qty: 1, price: pick.price });
+
+            renderInspector(spot);
+        };
+
+        window.clearTableOrders = function () {
+            if (!selectedId) return;
+            updateSelectedTableStatus('available');
+        };
+
+        window.setCameraPreset = function (preset, btnEl) {
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition';
+            });
+            if (btnEl) {
+                btnEl.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 text-white transition';
+            }
+
+            if (preset === 'isometric') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(0, 13.5, 14.5),
+                    targetLook: new THREE.Vector3(0, 0.3, 0)
+                };
+            } else if (preset === 'top') {
+                // Sudut Top-Down tegak lurus agar bisa dicocokkan langsung dengan gambar sketsa
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(0, 20.5, 0.2),
+                    targetLook: new THREE.Vector3(0, 0, 0)
+                };
+            } else if (preset === 'sofa') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(1.5, 6.8, 1.5),
+                    targetLook: new THREE.Vector3(-3.8, 0.4, -3.5)
+                };
+            } else if (preset === 'gazebo') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(1.5, 6.5, 10.5),
+                    targetLook: new THREE.Vector3(-4.5, 0.8, 4.5)
+                };
+            }
+        };
+
+        // =========================================================================
+        // 8. RENDER LOOP
+        // =========================================================================
+        const tempVec = new THREE.Vector3();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (cameraTransition) {
+                camera.position.lerp(cameraTransition.targetPos, 0.07);
+                controls.target.lerp(cameraTransition.targetLook, 0.07);
+
+                if (
+                    camera.position.distanceTo(cameraTransition.targetPos) < 0.05 &&
+                    controls.target.distanceTo(cameraTransition.targetLook) < 0.05
+                ) {
+                    cameraTransition = null;
+                }
+            }
+
+            spotsData.forEach(spot => {
+                const obj = spotObjects[spot.id];
+                if (!obj || spot.type === 'gazebo') return;
+                const isActive = hoveredId === spot.id || selectedId === spot.id;
+                const targetY = isActive ? 0.06 : 0;
+                obj.group.position.y += (targetY - obj.group.position.y) * 0.15;
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+
+            spotsData.forEach(spot => {
+                const obj = spotObjects[spot.id];
+                tempVec.copy(obj.anchorPos);
+                tempVec.y += obj.group.position.y;
+                tempVec.project(camera);
+
+                if (tempVec.z > 1) {
+                    obj.badge.style.display = 'none';
+                    return;
+                }
+
+                const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+
+                obj.badge.style.display = 'block';
+                obj.badge.style.left = `${x}px`;
+                obj.badge.style.top = `${y}px`;
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>

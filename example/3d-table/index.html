@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Restaurant Floor Plan UI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            box-sizing: border-box;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #EFECE6;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+
+        #labels-container {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .table-badge {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .table-badge:hover {
+            transform: translate(-50%, -106%) scale(1.04);
+        }
+
+        /* Custom scrollbar untuk daftar pesanan */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 9999px;
+        }
+    </style>
+
+    <!-- Import Map untuk Three.js -->
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Floating 2D Labels yang mengikuti posisi 3D Meja -->
+    <div id="labels-container"></div>
+
+    <!-- Top Navigation & Camera Controls -->
+    <header
+        class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <!-- Brand & Ringkasan Status -->
+        <div
+            class="pointer-events-auto bg-white/95 backdrop-blur-md border border-neutral-200 shadow-sm rounded-2xl px-4 py-3 flex items-center gap-5">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#14532D] animate-pulse"></span>
+                    <h1 class="text-sm font-bold tracking-tight text-neutral-900">FLOOR PLAN 3D</h1>
+                </div>
+                <p class="text-xs text-neutral-500 mt-0.5">Klik meja untuk melihat detail & status</p>
+            </div>
+
+            <div class="h-8 w-px bg-neutral-200 hidden sm:block"></div>
+
+            <!-- Counter Status -->
+            <div class="hidden sm:flex items-center gap-4 text-xs font-medium">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#14532D]"></span>
+                    <span class="text-neutral-600">Tersedia:</span>
+                    <span id="count-available" class="font-bold text-neutral-900">0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
+                    <span class="text-neutral-600">Terisi:</span>
+                    <span id="count-occupied" class="font-bold text-neutral-900">0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <span class="text-neutral-600">Dipesan:</span>
+                    <span id="count-reserved" class="font-bold text-neutral-900">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preset Sudut Kamera -->
+        <div
+            class="pointer-events-auto bg-white/95 backdrop-blur-md border border-neutral-200 shadow-sm rounded-2xl p-1.5 flex items-center gap-1">
+            <button onclick="setCameraPreset('isometric')"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 text-white transition">
+                Isometric
+            </button>
+            <button onclick="setCameraPreset('top')"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition">
+                Top-Down
+            </button>
+            <button onclick="setCameraPreset('lounge')"
+                class="cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition">
+                Sudut Jendela
+            </button>
+        </div>
+    </header>
+
+    <!-- Bottom Hint -->
+    <div class="fixed bottom-4 left-4 z-20 pointer-events-none hidden md:block">
+        <div
+            class="bg-white/90 backdrop-blur border border-neutral-200 rounded-xl px-3.5 py-2 text-[11px] text-neutral-600 shadow-sm">
+            <span class="font-semibold text-neutral-900">Kontrol:</span> Klik Kiri + Geser untuk memutar &bull; Scroll
+            untuk Zoom &bull; Klik Kanan + Geser untuk menggeser area
+        </div>
+    </div>
+
+    <!-- Right Side Inspector Panel (Muncul saat meja diklik) -->
+    <aside id="inspector-panel"
+        class="fixed top-20 right-4 bottom-4 w-80 max-w-[calc(100vw-2rem)] z-30 bg-white/95 backdrop-blur-md border border-neutral-200 shadow-xl rounded-2xl p-5 flex flex-col justify-between translate-x-[120%] transition-transform duration-300 ease-out">
+        <div class="overflow-y-auto pr-1">
+            <!-- Header Panel -->
+            <div class="flex items-start justify-between border-b border-neutral-200 pb-4">
+                <div>
+                    <span id="panel-zone"
+                        class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Main Dining</span>
+                    <h2 id="panel-title" class="text-xl font-bold text-neutral-900 mt-0.5">Meja 01</h2>
+                    <p id="panel-capacity" class="text-xs text-neutral-500 mt-0.5">Kapasitas 4 Kursi</p>
+                </div>
+                <button onclick="closeInspector()"
+                    class="w-8 h-8 rounded-xl border border-neutral-200 flex items-center justify-center text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Ubah Status Meja -->
+            <div class="mt-4">
+                <label class="text-xs font-semibold text-neutral-700 block mb-2">Status Meja</label>
+                <div class="grid grid-cols-3 gap-1.5 bg-neutral-100 p-1 rounded-xl">
+                    <button id="btn-status-available" onclick="updateSelectedTableStatus('available')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Tersedia
+                    </button>
+                    <button id="btn-status-occupied" onclick="updateSelectedTableStatus('occupied')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Terisi
+                    </button>
+                    <button id="btn-status-reserved" onclick="updateSelectedTableStatus('reserved')"
+                        class="status-opt py-1.5 rounded-lg text-xs font-semibold transition">
+                        Dipesan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Info Tamu / Durasi -->
+            <div
+                class="mt-4 bg-neutral-50 border border-neutral-200/80 rounded-xl p-3 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] text-neutral-500">Keterangan / Tamu</p>
+                    <p id="panel-guest" class="text-xs font-bold text-neutral-900 mt-0.5">-</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[11px] text-neutral-500">Durasi</p>
+                    <p id="panel-duration" class="text-xs font-bold text-neutral-900 mt-0.5">-</p>
+                </div>
+            </div>
+
+            <!-- Daftar Pesanan Aktif -->
+            <div class="mt-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-neutral-700">Pesanan Aktif</span>
+                    <button onclick="addSampleOrder()" class="text-[11px] font-semibold text-[#14532D] hover:underline">
+                        + Tambah Menu
+                    </button>
+                </div>
+                <div id="panel-orders" class="space-y-2 max-h-48 overflow-y-auto">
+                    <!-- Diisi via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Total & Aksi -->
+        <div class="border-t border-neutral-200 pt-4 mt-4">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-neutral-500">Total Tagihan</span>
+                <span id="panel-total" class="text-base font-bold text-neutral-900">Rp 0</span>
+            </div>
+            <button onclick="clearTableOrders()"
+                class="w-full py-2.5 px-4 rounded-xl bg-[#14532D] hover:bg-[#0F3D22] text-white text-xs font-semibold transition shadow-sm">
+                Selesaikan & Kosongkan Meja
+            </button>
+        </div>
+    </aside>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==========================================
+        // 1. DATA MEJA RESTAURANT
+        // ==========================================
+        const tablesData = [
+            {
+                id: 'M-01',
+                name: 'Meja 01',
+                zone: 'Window Area',
+                shape: 'round',
+                seats: 2,
+                x: -4.2,
+                z: -2.6,
+                status: 'occupied',
+                guest: 'Raka & Dinda',
+                duration: '34 mnt',
+                orders: [
+                    { name: 'Iced Cappuccino', qty: 2, price: 32000 },
+                    { name: 'Butter Croissant', qty: 1, price: 28000 }
+                ]
+            },
+            {
+                id: 'M-02',
+                name: 'Meja 02',
+                zone: 'Window Area',
+                shape: 'round',
+                seats: 2,
+                x: -4.2,
+                z: 1.8,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            },
+            {
+                id: 'M-03',
+                name: 'Meja 03',
+                zone: 'Main Dining',
+                shape: 'square',
+                seats: 4,
+                x: -0.4,
+                z: -2.4,
+                status: 'occupied',
+                guest: 'Keluarga Hendra',
+                duration: '52 mnt',
+                orders: [
+                    { name: 'Nasi Goreng Spesial', qty: 2, price: 48000 },
+                    { name: 'Chicken Katsu Curry', qty: 1, price: 54000 },
+                    { name: 'Lychee Iced Tea', qty: 3, price: 24000 }
+                ]
+            },
+            {
+                id: 'M-04',
+                name: 'Meja 04',
+                zone: 'Main Dining',
+                shape: 'square',
+                seats: 4,
+                x: -0.4,
+                z: 2.0,
+                status: 'reserved',
+                guest: 'Reservasi - Ibu Tari',
+                duration: '19:30 WITA',
+                orders: []
+            },
+            {
+                id: 'M-05',
+                name: 'Meja 05',
+                zone: 'VIP / Group',
+                shape: 'rect',
+                seats: 6,
+                x: 3.8,
+                z: -0.2,
+                status: 'occupied',
+                guest: 'Meeting Tim Kreatif',
+                duration: '1 jam 15 mnt',
+                orders: [
+                    { name: 'Double Espresso', qty: 4, price: 26000 },
+                    { name: 'Truffle Fries', qty: 2, price: 38000 },
+                    { name: 'Aglio Olio Pasta', qty: 2, price: 52000 }
+                ]
+            },
+            {
+                id: 'M-06',
+                name: 'Meja 06',
+                zone: 'Terrace Corner',
+                shape: 'round',
+                seats: 2,
+                x: 3.8,
+                z: 3.4,
+                status: 'available',
+                guest: 'Siap Digunakan',
+                duration: '-',
+                orders: []
+            }
+        ];
+
+        const STATUS_COLORS = {
+            available: { hex: 0x14532D, css: '#14532D', label: 'Tersedia', badgeBg: 'bg-[#14532D] text-white' },
+            occupied: { hex: 0x111827, css: '#111827', label: 'Terisi', badgeBg: 'bg-neutral-900 text-white' },
+            reserved: { hex: 0xD97706, css: '#D97706', label: 'Dipesan', badgeBg: 'bg-amber-500 text-white' }
+        };
+
+        let selectedTableId = null;
+        let hoveredTableId = null;
+        const tableObjects = {}; // Menyimpan referensi mesh 3D & elemen label HTML
+        const interactiveMeshes = [];
+
+        // ==========================================
+        // 2. INISIALISASI SCENE, CAMERA & RENDERER
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const labelsContainer = document.getElementById('labels-container');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#EFECE6');
+        scene.fog = new THREE.Fog('#EFECE6', 18, 36);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 10.5, 12.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2.25; // Mencegah kamera tembus ke bawah lantai
+        controls.minDistance = 5;
+        controls.maxDistance = 24;
+        controls.target.set(0, 0.4, 0);
+
+        // Batalkan animasi kamera otomatis jika user menggerakkan manual
+        let cameraTransition = null;
+        controls.addEventListener('start', () => {
+            cameraTransition = null;
+        });
+
+        // ==========================================
+        // 3. PENCAHAYAAN (LIGHTING)
+        // ==========================================
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd6cfc2, 0.85);
+        hemiLight.position.set(0, 15, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff8ee, 1.35);
+        dirLight.position.set(7, 13, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 30;
+        const d = 10;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // ==========================================
+        // 4. ARSITEKTUR LANTAI & DEKORASI RUANGAN
+        // ==========================================
+        function buildEnvironment() {
+            // Lantai utama restoran
+            const floorGeo = new THREE.BoxGeometry(14, 0.3, 10.5);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xFAF8F5,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.position.y = -0.15;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Bingkai kayu pinggir lantai
+            const trimGeo = new THREE.BoxGeometry(14.3, 0.34, 10.8);
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0x27272A, roughness: 0.6 });
+            const trim = new THREE.Mesh(trimGeo, trimMat);
+            trim.position.y = -0.18;
+            trim.receiveShadow = true;
+            scene.add(trim);
+
+            // Grid halus pada lantai
+            const grid = new THREE.GridHelper(13.5, 27, 0xDCD7CD, 0xE7E3DA);
+            grid.position.y = 0.005;
+            scene.add(grid);
+
+            // Dinding aksen rendah di sisi belakang & kiri (Jendela)
+            const backWall = new THREE.Mesh(
+                new THREE.BoxGeometry(14.3, 1.4, 0.25),
+                new THREE.MeshStandardMaterial({ color: 0xE4E0D8, roughness: 0.9 })
+            );
+            backWall.position.set(0, 0.7, -5.28);
+            backWall.castShadow = true;
+            backWall.receiveShadow = true;
+            scene.add(backWall);
+
+            // Partisi tanaman hijau (Planter Box) pemisah area
+            const planterPositions = [
+                { x: 1.7, z: -2.4, rot: 0 },
+                { x: 1.7, z: 2.2, rot: 0 }
+            ];
+
+            planterPositions.forEach(pos => {
+                const group = new THREE.Group();
+                group.position.set(pos.x, 0, pos.z);
+
+                const box = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.65, 1.8),
+                    new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.7 })
+                );
+                box.position.y = 0.325;
+                box.castShadow = true;
+                box.receiveShadow = true;
+                group.add(box);
+
+                // Dedaunan stylised
+                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x14532D, roughness: 0.8 });
+                for (let i = -0.55; i <= 0.55; i += 0.55) {
+                    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), foliageMat);
+                    bush.position.set(0, 0.82, i);
+                    bush.castShadow = true;
+                    group.add(bush);
+                }
+                scene.add(group);
+            });
+        }
+
+        // ==========================================
+        // 5. PEMBUAT OBJEK 3D MEJA, KURSI & PIRING
+        // ==========================================
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0xC69C72, roughness: 0.55, metalness: 0.05 });
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x18181B, roughness: 0.4, metalness: 0.6 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0x27272A, roughness: 0.8 });
+        const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.2 });
+
+        function createChair() {
+            const chair = new THREE.Group();
+
+            // Dudukan kursi
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.46), cushionMat);
+            seat.position.y = 0.46;
+            seat.castShadow = true;
+            seat.receiveShadow = true;
+            chair.add(seat);
+
+            // Sandaran punggung
+            const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.06), woodMat);
+            backrest.position.set(0, 0.68, -0.2);
+            backrest.castShadow = true;
+            chair.add(backrest);
+
+            // 4 Kaki kursi
+            const legGeo = new THREE.CylinderGeometry(0.02, 0.018, 0.46, 8);
+            const offsets = [
+                [-0.18, -0.18], [0.18, -0.18],
+                [-0.18, 0.18], [0.18, 0.18]
+            ];
+            offsets.forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, darkMetalMat);
+                leg.position.set(lx, 0.23, lz);
+                leg.castShadow = true;
+                chair.add(leg);
+            });
+
+            return chair;
+        }
+
+        function createTableware(shape) {
+            const props = new THREE.Group();
+            const positions = shape === 'round'
+                ? [[-0.25, 0], [0.25, 0]]
+                : shape === 'square'
+                    ? [[-0.3, -0.25], [0.3, 0.25], [-0.25, 0.3]]
+                    : [[-0.55, -0.22], [0, 0.22], [0.55, -0.22], [-0.2, 0.22]];
+
+            positions.forEach(([px, pz]) => {
+                // Piring keramik
+                const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.02, 20), ceramicMat);
+                plate.position.set(px, 0.79, pz);
+                plate.castShadow = true;
+                props.add(plate);
+
+                // Gelas kopi
+                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.09, 16), ceramicMat);
+                cup.position.set(px + 0.14, 0.825, pz - 0.06);
+                cup.castShadow = true;
+                props.add(cup);
+            });
+
+            return props;
+        }
+
+        function createRestaurantTable(table) {
+            const group = new THREE.Group();
+            group.position.set(table.x, 0, table.z);
+            group.userData = { tableId: table.id };
+
+            // 1. Status Ring di Lantai
+            const ringRadius = table.shape === 'rect' ? 1.35 : table.shape === 'square' ? 1.05 : 0.88;
+            const ringGeo = new THREE.RingGeometry(ringRadius - 0.07, ringRadius, 48);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: STATUS_COLORS[table.status].hex,
+                side: THREE.DoubleSide
+            });
+            const statusRing = new THREE.Mesh(ringGeo, ringMat);
+            statusRing.rotation.x = -Math.PI / 2;
+            statusRing.position.y = 0.012;
+            group.add(statusRing);
+
+            // 2. Daun Meja (Tabletop) & Kaki Meja
+            let topMesh;
+            if (table.shape === 'round') {
+                topMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 36), woodMat);
+                topMesh.position.y = 0.75;
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 16), darkMetalMat);
+                pole.position.y = 0.375;
+                pole.castShadow = true;
+                group.add(pole);
+
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.03, 24), darkMetalMat);
+                base.position.y = 0.015;
+                group.add(base);
+            } else if (table.shape === 'square') {
+                topMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 1.15), woodMat);
+                topMesh.position.y = 0.75;
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 16), darkMetalMat);
+                pole.position.y = 0.375;
+                pole.castShadow = true;
+                group.add(pole);
+
+                const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 0.6), darkMetalMat);
+                base.position.y = 0.015;
+                group.add(base);
+            } else {
+                // Rectangular (6 Kursi)
+                topMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 1.05), woodMat);
+                topMesh.position.y = 0.75;
+
+                [-0.55, 0.55].forEach(px => {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 16), darkMetalMat);
+                    pole.position.set(px, 0.375, 0);
+                    pole.castShadow = true;
+                    group.add(pole);
+
+                    const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.55), darkMetalMat);
+                    base.position.set(px, 0.015, 0);
+                    group.add(base);
+                });
+            }
+
+            topMesh.castShadow = true;
+            topMesh.receiveShadow = true;
+            group.add(topMesh);
+
+            // 3. Penempatan Kursi Mengelilingi Meja
+            if (table.shape === 'round') {
+                const chairCoords = [
+                    { x: -0.78, z: 0, rot: Math.PI / 2 },
+                    { x: 0.78, z: 0, rot: -Math.PI / 2 }
+                ];
+                chairCoords.forEach(c => {
+                    const chair = createChair();
+                    chair.position.set(c.x, 0, c.z);
+                    chair.rotation.y = c.rot;
+                    group.add(chair);
+                });
+            } else if (table.shape === 'square') {
+                const chairCoords = [
+                    { x: 0, z: -0.76, rot: 0 },
+                    { x: 0, z: 0.76, rot: Math.PI },
+                    { x: -0.76, z: 0, rot: Math.PI / 2 },
+                    { x: 0.76, z: 0, rot: -Math.PI / 2 }
+                ];
+                chairCoords.forEach(c => {
+                    const chair = createChair();
+                    chair.position.set(c.x, 0, c.z);
+                    chair.rotation.y = c.rot;
+                    group.add(chair);
+                });
+            } else {
+                const chairCoords = [
+                    { x: -0.55, z: -0.72, rot: 0 },
+                    { x: 0.55, z: -0.72, rot: 0 },
+                    { x: -0.55, z: 0.72, rot: Math.PI },
+                    { x: 0.55, z: 0.72, rot: Math.PI },
+                    { x: -1.14, z: 0, rot: Math.PI / 2 },
+                    { x: 1.14, z: 0, rot: -Math.PI / 2 }
+                ];
+                chairCoords.forEach(c => {
+                    const chair = createChair();
+                    chair.position.set(c.x, 0, c.z);
+                    chair.rotation.y = c.rot;
+                    group.add(chair);
+                });
+            }
+
+            // 4. Peralatan Makan (Muncul otomatis jika status Terisi)
+            const propsGroup = createTableware(table.shape);
+            propsGroup.visible = table.status === 'occupied';
+            group.add(propsGroup);
+
+            // 5. Invisible Hitbox yang luas agar mudah diklik
+            const hitGeo = new THREE.CylinderGeometry(ringRadius, ringRadius, 1.1, 16);
+            const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+            const hitbox = new THREE.Mesh(hitGeo, hitMat);
+            hitbox.position.y = 0.55;
+            hitbox.userData = { tableId: table.id };
+            group.add(hitbox);
+            interactiveMeshes.push(hitbox);
+
+            // 6. Floating HTML Badge
+            const badge = document.createElement('div');
+            badge.className = 'table-badge';
+            badge.onclick = () => selectTable(table.id);
+            labelsContainer.appendChild(badge);
+
+            tableObjects[table.id] = {
+                group,
+                statusRing,
+                propsGroup,
+                badge,
+                anchorPos: new THREE.Vector3(table.x, 1.25, table.z)
+            };
+
+            updateBadgeHTML(table);
+            scene.add(group);
+        }
+
+        function updateBadgeHTML(table) {
+            const obj = tableObjects[table.id];
+            if (!obj) return;
+            const st = STATUS_COLORS[table.status];
+            const isSelected = selectedTableId === table.id;
+
+            obj.badge.innerHTML = `
+        <div class="px-2.5 py-1.5 rounded-xl shadow-md border transition-all flex items-center gap-2 ${isSelected
+                    ? 'bg-neutral-900 text-white border-neutral-900 scale-105 ring-2 ring-[#14532D]/40'
+                    : 'bg-white/95 text-neutral-900 border-neutral-200'
+                }">
+          <span class="w-2 h-2 rounded-full" style="background-color: ${st.css}"></span>
+          <span class="text-xs font-bold tracking-tight">${table.id}</span>
+          <span class="text-[10px] font-medium ${isSelected ? 'text-neutral-300' : 'text-neutral-500'}">${table.seats}p</span>
+        </div>
+      `;
+        }
+
+        // Bangun scene & seluruh meja
+        buildEnvironment();
+        tablesData.forEach(createRestaurantTable);
+        refreshSummaryCounters();
+
+        // ==========================================
+        // 6. INTERAKSI RAYCASTING (HOVER & KLIK)
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        window.addEventListener('pointermove', (e) => {
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                const hitId = intersects[0].object.userData.tableId;
+                hoveredTableId = hitId;
+                document.body.style.cursor = 'pointer';
+            } else {
+                hoveredTableId = null;
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            // Abaikan jika user sedang melakukan drag kamera
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            // Abaikan jika klik terjadi di atas elemen UI HUD
+            if (e.target.closest('aside') || e.target.closest('header') || e.target.closest('.table-badge')) {
+                return;
+            }
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (intersects.length > 0) {
+                const hitId = intersects[0].object.userData.tableId;
+                selectTable(hitId);
+            }
+        });
+
+        // ==========================================
+        // 7. LOGIKA UI & STATE MANAGEMENT
+        // ==========================================
+        function formatRupiah(num) {
+            return 'Rp ' + num.toLocaleString('id-ID');
+        }
+
+        function refreshSummaryCounters() {
+            const avail = tablesData.filter(t => t.status === 'available').length;
+            const occ = tablesData.filter(t => t.status === 'occupied').length;
+            const res = tablesData.filter(t => t.status === 'reserved').length;
+
+            document.getElementById('count-available').textContent = avail;
+            document.getElementById('count-occupied').textContent = occ;
+            document.getElementById('count-reserved').textContent = res;
+        }
+
+        window.selectTable = function (id) {
+            selectedTableId = id;
+            const table = tablesData.find(t => t.id === id);
+            if (!table) return;
+
+            // Update seluruh badge
+            tablesData.forEach(t => updateBadgeHTML(t));
+
+            // Animasi kamera mendekat secara halus ke meja yang dipilih
+            cameraTransition = {
+                targetPos: new THREE.Vector3(table.x + 2.6, 5.2, table.z + 4.4),
+                targetLook: new THREE.Vector3(table.x + 0.6, 0.4, table.z)
+            };
+
+            renderInspector(table);
+            document.getElementById('inspector-panel').classList.remove('translate-x-[120%]');
+        };
+
+        window.closeInspector = function () {
+            selectedTableId = null;
+            tablesData.forEach(t => updateBadgeHTML(t));
+            document.getElementById('inspector-panel').classList.add('translate-x-[120%]');
+        };
+
+        function renderInspector(table) {
+            document.getElementById('panel-zone').textContent = table.zone;
+            document.getElementById('panel-title').textContent = `${table.name} (${table.id})`;
+            document.getElementById('panel-capacity').textContent = `Kapasitas ${table.seats} Kursi • Bentuk ${table.shape.toUpperCase()}`;
+            document.getElementById('panel-guest').textContent = table.guest;
+            document.getElementById('panel-duration').textContent = table.duration;
+
+            // Highlight tombol status aktif
+            ['available', 'occupied', 'reserved'].forEach(st => {
+                const btn = document.getElementById(`btn-status-${st}`);
+                if (table.status === st) {
+                    btn.className = 'status-opt py-1.5 rounded-lg text-xs font-bold bg-white text-neutral-900 shadow-sm transition';
+                } else {
+                    btn.className = 'status-opt py-1.5 rounded-lg text-xs font-semibold text-neutral-500 hover:text-neutral-800 transition';
+                }
+            });
+
+            // Render daftar pesanan
+            const ordersEl = document.getElementById('panel-orders');
+            if (table.orders.length === 0) {
+                ordersEl.innerHTML = `
+          <div class="text-center py-6 border border-dashed border-neutral-200 rounded-xl">
+            <p class="text-xs text-neutral-400">Belum ada pesanan aktif</p>
+          </div>
+        `;
+            } else {
+                ordersEl.innerHTML = table.orders.map(item => `
+          <div class="flex items-center justify-between bg-neutral-50 px-3 py-2 rounded-xl border border-neutral-100">
+            <div>
+              <p class="text-xs font-semibold text-neutral-900">${item.name}</p>
+              <p class="text-[11px] text-neutral-500">${item.qty}x @ ${formatRupiah(item.price)}</p>
+            </div>
+            <span class="text-xs font-bold text-neutral-900">${formatRupiah(item.qty * item.price)}</span>
+          </div>
+        `).join('');
+            }
+
+            const total = table.orders.reduce((acc, item) => acc + item.qty * item.price, 0);
+            document.getElementById('panel-total').textContent = formatRupiah(total);
+        }
+
+        window.updateSelectedTableStatus = function (newStatus) {
+            if (!selectedTableId) return;
+            const table = tablesData.find(t => t.id === selectedTableId);
+            if (!table) return;
+
+            table.status = newStatus;
+            if (newStatus === 'available') {
+                table.guest = 'Siap Digunakan';
+                table.duration = '-';
+                table.orders = [];
+            } else if (newStatus === 'reserved' && table.guest === 'Siap Digunakan') {
+                table.guest = 'Reservasi Tamu';
+                table.duration = '20:00 WITA';
+            } else if (newStatus === 'occupied' && table.guest === 'Siap Digunakan') {
+                table.guest = 'Walk-in Guest';
+                table.duration = 'Baru saja';
+            }
+
+            // Update warna ring 3D & visibilitas peralatan makan
+            const obj = tableObjects[table.id];
+            obj.statusRing.material.color.setHex(STATUS_COLORS[newStatus].hex);
+            obj.propsGroup.visible = newStatus === 'occupied';
+
+            updateBadgeHTML(table);
+            refreshSummaryCounters();
+            renderInspector(table);
+        };
+
+        window.addSampleOrder = function () {
+            if (!selectedTableId) return;
+            const table = tablesData.find(t => t.id === selectedTableId);
+            if (!table) return;
+
+            const sampleMenus = [
+                { name: 'Iced Americano', price: 25000 },
+                { name: 'Matcha Latte', price: 34000 },
+                { name: 'Grilled Chicken Steak', price: 68000 },
+                { name: 'French Fries', price: 26000 }
+            ];
+            const pick = sampleMenus[Math.floor(Math.random() * sampleMenus.length)];
+
+            if (table.status !== 'occupied') {
+                updateSelectedTableStatus('occupied');
+            }
+
+            const existing = table.orders.find(o => o.name === pick.name);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                table.orders.push({ name: pick.name, qty: 1, price: pick.price });
+            }
+            renderInspector(table);
+        };
+
+        window.clearTableOrders = function () {
+            if (!selectedTableId) return;
+            updateSelectedTableStatus('available');
+        };
+
+        window.setCameraPreset = function (preset) {
+            // Update style tombol aktif
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition';
+            });
+            event.target.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-900 text-white transition';
+
+            if (preset === 'isometric') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(0, 10.5, 12.5),
+                    targetLook: new THREE.Vector3(0, 0.4, 0)
+                };
+            } else if (preset === 'top') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(0, 15.5, 0.5),
+                    targetLook: new THREE.Vector3(0, 0, 0)
+                };
+            } else if (preset === 'lounge') {
+                cameraTransition = {
+                    targetPos: new THREE.Vector3(-8.5, 5.5, 7.5),
+                    targetLook: new THREE.Vector3(-1.5, 0.5, -0.5)
+                };
+            }
+        };
+
+        // ==========================================
+        // 8. ANIMATION LOOP & 3D-TO-2D PROJECTION
+        // ==========================================
+        const tempVec = new THREE.Vector3();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Transisi kamera halus (Lerp)
+            if (cameraTransition) {
+                camera.position.lerp(cameraTransition.targetPos, 0.07);
+                controls.target.lerp(cameraTransition.targetLook, 0.07);
+
+                if (
+                    camera.position.distanceTo(cameraTransition.targetPos) < 0.05 &&
+                    controls.target.distanceTo(cameraTransition.targetLook) < 0.05
+                ) {
+                    cameraTransition = null;
+                }
+            }
+
+            // Animasi hover ringan pada meja 3D
+            Object.entries(tableObjects).forEach(([id, obj]) => {
+                const isHovered = hoveredTableId === id || selectedTableId === id;
+                const targetY = isHovered ? 0.06 : 0;
+                obj.group.position.y += (targetY - obj.group.position.y) * 0.15;
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+
+            // Proyeksi koordinat 3D meja ke posisi layar 2D untuk label
+            Object.entries(tableObjects).forEach(([id, obj]) => {
+                tempVec.copy(obj.anchorPos);
+                tempVec.y += obj.group.position.y;
+                tempVec.project(camera);
+
+                // Sembunyikan jika berada di belakang kamera
+                if (tempVec.z > 1) {
+                    obj.badge.style.display = 'none';
+                    return;
+                }
+
+                const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+
+                obj.badge.style.display = 'block';
+                obj.badge.style.left = `${x}px`;
+                obj.badge.style.top = `${y}px`;
+            });
+        }
+
+        // Responsif saat ukuran jendela berubah
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>

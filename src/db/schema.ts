@@ -11,4 +11,6 @@ export * from "./schema/catalogue";
 export * from "./schema/purchase-invoice";
 export * from "./schema/POS";
 export * from "./schema/order-history";
+export * from "./schema/inventory";
+export * from "./schema/menu";
 

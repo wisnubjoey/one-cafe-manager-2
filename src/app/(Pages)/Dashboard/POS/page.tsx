@@ -4,6 +4,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { PosConnectionBadge } from "./pos-connection-badge";
 import { OrderHistoryTable } from "./order-history-table";
+import { Pos3DTable } from "./3d-table";
 import { getOrderHistory, getTodayOmzet } from "./actions";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -298,6 +299,8 @@ export default function DashboardPOSPage() {
             </div>
           </div>
         </section>
+
+        <Pos3DTable />
 
         <Suspense fallback={<OrderHistorySkeleton />}>
           <OrderHistorySection />

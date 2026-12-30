@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon } from "lucide-react";
+import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon, BoxesIcon, UtensilsCrossedIcon } from "lucide-react";
 
 export type SidebarNavItem = {
 	title: string;
@@ -62,6 +62,35 @@ export const navGroups: SidebarNavGroup[] = [
 					{ title: "Catalog", path: "#/products/catalog" },
 					{ title: "Inventory", path: "#/products/inventory" },
 					{ title: "Collections", path: "#/products/collections" },
+				],
+			},
+			{
+				title: "Inventory",
+				path: "/Dashboard/Inventory",
+				icon: (
+					<BoxesIcon
+					/>
+				),
+				subItems: [
+					{ title: "Current Stock", path: "/Dashboard/Inventory" },
+					{ title: "Restock", path: "/Dashboard/Inventory/Stock-In" },
+					{ title: "Prep Batch", path: "/Dashboard/Inventory/Prep" },
+					{ title: "Waste & Loss", path: "/Dashboard/Inventory/Waste" },
+					{ title: "Stock Count", path: "/Dashboard/Inventory/Stock-Opname" },
+					{ title: "Ingredients", path: "/Dashboard/Inventory/Ingredients" },
+					{ title: "Vendors", path: "/Dashboard/Inventory/Vendors" },
+				],
+			},
+			{
+				title: "Menu",
+				icon: (
+					<UtensilsCrossedIcon
+					/>
+				),
+				subItems: [
+					{ title: "Items", path: "/Dashboard/Menu/Items" },
+					{ title: "Categories", path: "/Dashboard/Menu/Categories" },
+					{ title: "Add-ons", path: "/Dashboard/Menu/Add-Ons" },
 				],
 			},
 			{

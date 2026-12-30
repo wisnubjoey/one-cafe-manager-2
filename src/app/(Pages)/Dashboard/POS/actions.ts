@@ -1,8 +1,11 @@
 "use server";
 
 import { db } from "@/db";
-import { posOrderHistory } from "@/db/schema/order-history";
-import { and, desc, gte, ne, sum } from "drizzle-orm";
+import {
+  posOrderHistory,
+  posOrderHistoryItems,
+} from "@/db/schema/order-history";
+import { and, count, desc, eq, gte, ne, sum } from "drizzle-orm";
 
 export type OrderHistoryItemDTO = {
   id: number;
@@ -42,7 +45,7 @@ function startOfTodayMakassar() {
 
 export async function getOrderHistory(
   limit = 10,
-  options?: { todayOnly?: boolean },
+  options?: { todayOnly?: boolean; offset?: number },
 ): Promise<{
   success: boolean;
   data: OrderHistoryDTO[];
@@ -56,6 +59,7 @@ export async function getOrderHistory(
         : undefined,
       orderBy: [desc(posOrderHistory.orderedAt), desc(posOrderHistory.id)],
       limit,
+      offset: options?.offset ?? 0,
     });
 
     const data: OrderHistoryDTO[] = rows.map((row) => ({
@@ -85,6 +89,45 @@ export async function getOrderHistory(
     const message =
       error instanceof Error ? error.message : "Gagal mengambil order history";
     return { success: false, data: [], error: message };
+  }
+}
+
+export async function getOrderHistoryMeta(): Promise<{
+  success: boolean;
+  totalOrders: number;
+  totalItems: number;
+  paidOrders: number;
+  error?: string;
+}> {
+  try {
+    const [ordersRow] = await db
+      .select({ value: count() })
+      .from(posOrderHistory);
+    const [paidRow] = await db
+      .select({ value: count() })
+      .from(posOrderHistory)
+      .where(eq(posOrderHistory.status, "PAID"));
+    const [itemsRow] = await db
+      .select({ value: sum(posOrderHistoryItems.quantity) })
+      .from(posOrderHistoryItems);
+
+    return {
+      success: true,
+      totalOrders: Number(ordersRow?.value ?? 0),
+      totalItems: Number(itemsRow?.value ?? 0),
+      paidOrders: Number(paidRow?.value ?? 0),
+    };
+  } catch (error: unknown) {
+    console.error("Failed to fetch order history meta:", error);
+    const message =
+      error instanceof Error ? error.message : "Gagal mengambil ringkasan order";
+    return {
+      success: false,
+      totalOrders: 0,
+      totalItems: 0,
+      paidOrders: 0,
+      error: message,
+    };
   }
 }
 
