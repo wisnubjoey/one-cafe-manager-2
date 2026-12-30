@@ -125,6 +125,7 @@ export async function getUnsyncedPosMenuItems(): Promise<UnsyncedPosMenuItem[]> 
 				posOrderHistory,
 				eq(posOrderHistoryItems.orderId, posOrderHistory.orderId),
 			)
+			.where(eq(posOrderHistory.isSimulated, false))
 			.orderBy(desc(posOrderHistory.orderedAt), desc(posOrderHistoryItems.id)),
 		db
 			.select({ name: menuItems.name })

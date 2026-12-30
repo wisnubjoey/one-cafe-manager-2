@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { posOfflineLogs, posShiftLogs } from "@/db/schema/POS";
 import { posOrderHistory, posOrderHistoryItems } from "@/db/schema/order-history";
-import { and, eq, isNull } from "drizzle-orm";
+import { floorDesigns, floorTables } from "@/db/schema/floor-plan";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import {
+  formatTableLabelSnapshot,
+  resolveFloorTableMatch,
+} from "@/modules/floor-plan/schema";
 
 function parseOpenedAt(value: unknown): Date | null {
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -49,6 +54,7 @@ type NormalizedOrder = {
   orderId: string;
   orderNumber: number;
   tableName: string;
+  floorTableId: number | null;
   guestCount: number;
   status: string;
   grandTotal: number;
@@ -97,10 +103,13 @@ function normalizeOrders(raw: unknown): NormalizedOrder[] {
       items.push({ title, quantity, price });
     }
 
+    const parsedFloorTableId = parseInteger(order.floorTableId, 0);
+
     orders.push({
       orderId,
       orderNumber: parseInteger(order.orderNumber, 0),
       tableName,
+      floorTableId: parsedFloorTableId > 0 ? parsedFloorTableId : null,
       guestCount: Math.max(0, parseInteger(order.guestCount, 0)),
       status,
       grandTotal: Math.max(0, parseInteger(order.grandTotal, 0)),
@@ -285,8 +294,34 @@ export async function POST(request: NextRequest) {
 
     const orders = normalizeOrders(body.orders);
     if (orders.length > 0) {
+      const activeDesign = await db.query.floorDesigns.findFirst({
+        where: eq(floorDesigns.isActive, true),
+        with: {
+          tables: {
+            orderBy: [asc(floorTables.tableNumber)],
+          },
+        },
+      });
+
       await db.transaction(async (tx) => {
         for (const order of orders) {
+          const matchedTable = activeDesign
+            ? resolveFloorTableMatch(activeDesign.tables, {
+                floorTableId: order.floorTableId,
+                tableName: order.tableName,
+              })
+            : null;
+          const floorDesignId =
+            activeDesign && matchedTable ? activeDesign.id : null;
+          const floorTableId = matchedTable ? matchedTable.id : null;
+          const tableLabelSnapshot =
+            activeDesign && matchedTable
+              ? formatTableLabelSnapshot(
+                  activeDesign.version,
+                  matchedTable.tableNumber
+                )
+              : null;
+
           await tx
             .insert(posOrderHistory)
             .values({
@@ -296,6 +331,10 @@ export async function POST(request: NextRequest) {
               shiftName: resolvedShiftName!,
               orderNumber: order.orderNumber,
               tableName: order.tableName,
+              floorDesignId,
+              floorTableId,
+              tableLabelSnapshot,
+              isSimulated: false,
               guestCount: order.guestCount,
               status: order.status,
               grandTotal: order.grandTotal,
@@ -310,6 +349,10 @@ export async function POST(request: NextRequest) {
                 shiftName: resolvedShiftName!,
                 orderNumber: order.orderNumber,
                 tableName: order.tableName,
+                floorDesignId,
+                floorTableId,
+                tableLabelSnapshot,
+                isSimulated: false,
                 guestCount: order.guestCount,
                 status: order.status,
                 grandTotal: order.grandTotal,
@@ -338,6 +381,7 @@ export async function POST(request: NextRequest) {
 
     revalidatePath("/POS");
     revalidatePath("/Dashboard/POS");
+    revalidatePath("/Dashboard/Floor-Plan");
     revalidatePath("/Dashboard/Menu/Items");
 
     return NextResponse.json(

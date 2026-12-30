@@ -55,8 +55,11 @@ export async function getOrderHistory(
     const rows = await db.query.posOrderHistory.findMany({
       with: { items: true },
       where: options?.todayOnly
-        ? gte(posOrderHistory.orderedAt, startOfTodayMakassar())
-        : undefined,
+        ? and(
+            eq(posOrderHistory.isSimulated, false),
+            gte(posOrderHistory.orderedAt, startOfTodayMakassar()),
+          )
+        : eq(posOrderHistory.isSimulated, false),
       orderBy: [desc(posOrderHistory.orderedAt), desc(posOrderHistory.id)],
       limit,
       offset: options?.offset ?? 0,
@@ -102,14 +105,25 @@ export async function getOrderHistoryMeta(): Promise<{
   try {
     const [ordersRow] = await db
       .select({ value: count() })
-      .from(posOrderHistory);
+      .from(posOrderHistory)
+      .where(eq(posOrderHistory.isSimulated, false));
     const [paidRow] = await db
       .select({ value: count() })
       .from(posOrderHistory)
-      .where(eq(posOrderHistory.status, "PAID"));
+      .where(
+        and(
+          eq(posOrderHistory.isSimulated, false),
+          eq(posOrderHistory.status, "PAID"),
+        ),
+      );
     const [itemsRow] = await db
       .select({ value: sum(posOrderHistoryItems.quantity) })
-      .from(posOrderHistoryItems);
+      .from(posOrderHistoryItems)
+      .innerJoin(
+        posOrderHistory,
+        eq(posOrderHistoryItems.orderId, posOrderHistory.orderId),
+      )
+      .where(eq(posOrderHistory.isSimulated, false));
 
     return {
       success: true,
@@ -142,6 +156,7 @@ export async function getTodayOmzet(): Promise<{
       .from(posOrderHistory)
       .where(
         and(
+          eq(posOrderHistory.isSimulated, false),
           gte(posOrderHistory.orderedAt, startOfTodayMakassar()),
           ne(posOrderHistory.status, "CANCELLED"),
           ne(posOrderHistory.status, "DIBATALKAN"),

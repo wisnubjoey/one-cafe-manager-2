@@ -13,4 +13,5 @@ export * from "./schema/POS";
 export * from "./schema/order-history";
 export * from "./schema/inventory";
 export * from "./schema/menu";
+export * from "./schema/floor-plan";
 
