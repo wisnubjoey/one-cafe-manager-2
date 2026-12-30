@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon, BoxesIcon, UtensilsCrossedIcon } from "lucide-react";
+import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon, BoxesIcon, UtensilsCrossedIcon, MapIcon, SparklesIcon } from "lucide-react";
 
 export type SidebarNavItem = {
 	title: string;
@@ -98,6 +98,22 @@ export const navGroups: SidebarNavGroup[] = [
 				path: "/Dashboard/POS",
 				icon: (
 					<ScanBarcodeIcon
+					/>
+				),
+			},
+			{
+				title: "Floor Plan",
+				path: "/Dashboard/Floor-Plan",
+				icon: (
+					<MapIcon
+					/>
+				),
+			},
+			{
+				title: "Floor Plan 2",
+				path: "/Dashboard/Floor-Plan-2",
+				icon: (
+					<SparklesIcon
 					/>
 				),
 			},
