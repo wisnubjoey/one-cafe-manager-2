@@ -7,6 +7,12 @@ import { connection } from "next/server";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { menus, menuItems } from "@/db/schema/menu";
+import { PosSyncWarning } from "@/modules/menu/components/pos-sync-warning";
+import { getUnsyncedPosMenuItems } from "@/modules/menu/pos-sync";
+import {
+	syncAllPosItemsToMenuAction,
+	syncPosItemToMenuAction,
+} from "@/modules/menu/pos-sync-actions";
 
 export const metadata: Metadata = {
 	title: "Menu Items",
@@ -169,7 +175,7 @@ async function MenuItemsContent({
 	const editRaw = firstValue(params.edit);
 	const editId = editRaw ? Number(editRaw) : null;
 
-	const [items, categories] = await Promise.all([
+	const [items, categories, unsyncedPosItems] = await Promise.all([
 		db
 			.select({
 				id: menuItems.id,
@@ -191,6 +197,7 @@ async function MenuItemsContent({
 			.from(menus)
 			.where(isNull(menus.deletedAt))
 			.orderBy(asc(menus.sortOrder), asc(menus.name)),
+		getUnsyncedPosMenuItems(),
 	]);
 
 	const editingItem =
@@ -210,6 +217,12 @@ async function MenuItemsContent({
 					{error}
 				</div>
 			) : null}
+
+			<PosSyncWarning
+				items={unsyncedPosItems}
+				syncSingleAction={syncPosItemToMenuAction}
+				syncAllAction={syncAllPosItemsToMenuAction}
+			/>
 
 			<div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
 				<section className="rounded-xl border border-[#E5E7EB] bg-white p-5">

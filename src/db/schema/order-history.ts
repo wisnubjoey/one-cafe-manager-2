@@ -19,7 +19,7 @@ export const posOrderHistory = pgTable(
     orderNumber: integer("order_number").notNull(),
     tableName: text("table_name").notNull(),
     guestCount: integer("guest_count").default(0).notNull(),
-    statuas: text("status").notNull(),
+    status: text("status").notNull(),
     grandTotal: integer("grand_total").default(0).notNull(),
     orderedAt: timestamp("ordered_at").notNull(),
     receivedAt: timestamp("received_at").defaultNow().notNull(),

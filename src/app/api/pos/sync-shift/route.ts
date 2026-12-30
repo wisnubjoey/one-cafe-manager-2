@@ -338,6 +338,7 @@ export async function POST(request: NextRequest) {
 
     revalidatePath("/POS");
     revalidatePath("/Dashboard/POS");
+    revalidatePath("/Dashboard/Menu/Items");
 
     return NextResponse.json(
       {
