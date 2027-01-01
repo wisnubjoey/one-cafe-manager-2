@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { FloorPlanAiConfigError } from "@/modules/floor-plan/ai-generator";
-import { generateFloorPlan2Html } from "@/modules/floor-plan-2/ai-generator";
+import {
+  FloorPlanAiConfigError,
+  generateFloorPlan2Html,
+} from "@/modules/floor-plan-2/ai-generator";
 import {
   FLOOR_PLAN_2_MODELS,
   type FloorPlan2Model,

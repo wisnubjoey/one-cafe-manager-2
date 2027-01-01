@@ -2,501 +2,2009 @@
 <html lang="id">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>POS Monitor — Dashboard Owner</title>
-
-    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Denah 3D Restoran U-Shape</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-
-    <!-- Tailwind CSS via CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'monospace'],
-                    },
-                    colors: {
-                        canvas: '#FAFAFA',
-                        ink: '#111111',
-                        forest: '#14532D',
-                        borderCrisp: '#E5E7EB',
-                    }
-                }
-            }
-        }
-    </script>
-
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
     <style>
+        :root {
+            --bg-fallback: #e8e2d7;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            background-color: #FAFAFA;
-            color: #111111;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--bg-fallback);
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            user-select: none;
             -webkit-font-smoothing: antialiased;
         }
 
-        @keyframes pulse-ring {
-            0% {
-                transform: scale(0.8);
-                opacity: 0.85;
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            inset: 0;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 12px 32px rgba(24, 32, 48, 0.10), 0 1px 2px rgba(24, 32, 48, 0.06);
+            transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        body.theme-night .glass-panel {
+            background: rgba(19, 27, 42, 0.76);
+            border-color: rgba(148, 163, 184, 0.22);
+            color: #e2e8f0;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+        }
+
+        body.theme-night .glass-panel .text-slate-900,
+        body.theme-night .glass-panel .text-slate-800 {
+            color: #f8fafc;
+        }
+
+        body.theme-night .glass-panel .text-slate-600,
+        body.theme-night .glass-panel .text-slate-500 {
+            color: #94a3b8;
+        }
+
+        body.theme-night .glass-panel .border-slate-200\/70,
+        body.theme-night .glass-panel .border-slate-200 {
+            border-color: rgba(148, 163, 184, 0.18);
+        }
+
+        .badge-container {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            transition: opacity 0.25s ease;
+        }
+
+        .badge-container.badges-hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .table-badge {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(15, 23, 42, 0.10);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.06);
+            border-radius: 999px;
+            padding: 4px 10px 4px 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #0f172a;
+            cursor: pointer;
+            pointer-events: auto;
+            white-space: nowrap;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.18s ease,
+                border-color 0.18s ease,
+                background-color 0.18s ease;
+        }
+
+        .table-badge::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -4px;
+            width: 6px;
+            height: 6px;
+            background: inherit;
+            border-right: 1px solid rgba(15, 23, 42, 0.10);
+            border-bottom: 1px solid rgba(15, 23, 42, 0.10);
+            transform: translateX(-50%) rotate(45deg);
+        }
+
+        body.theme-night .table-badge {
+            background: rgba(19, 27, 42, 0.88);
+            border-color: rgba(148, 163, 184, 0.25);
+            color: #f1f5f9;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+        }
+
+        body.theme-night .table-badge::after {
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+
+        .badge-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+            flex-shrink: 0;
+        }
+
+        .table-badge.occupied .badge-dot {
+            background: #ef4444;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+        }
+
+        .table-badge:hover,
+        .table-badge.hovered {
+            transform: translate(-50%, -112%) scale(1.08);
+            border-color: #2563eb;
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+        }
+
+        .table-badge.selected {
+            background: #1e40af;
+            color: #ffffff;
+            border-color: #1d4ed8;
+            transform: translate(-50%, -114%) scale(1.1);
+            box-shadow: 0 10px 26px rgba(30, 64, 175, 0.36);
+        }
+
+        .table-badge.selected::after {
+            border-color: #1d4ed8;
+        }
+
+        .table-badge.selected .badge-seats {
+            color: rgba(255, 255, 255, 0.78);
+        }
+
+        .table-badge.selected .badge-dot {
+            background: #93c5fd;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+        }
+
+        .badge-seats {
+            color: #64748b;
+            font-weight: 500;
+            font-size: 10px;
+        }
+
+        body.theme-night .badge-seats {
+            color: #94a3b8;
+        }
+
+        .badge-stats {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+
+        .table-badge.selected .badge-stats {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+
+        .seg-btn {
+            padding: 6px 11px;
+            border-radius: 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        body.theme-night .seg-btn {
+            color: #cbd5e1;
+        }
+
+        .seg-btn:hover {
+            background: rgba(15, 23, 42, 0.06);
+            color: #0f172a;
+        }
+
+        body.theme-night .seg-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+        }
+
+        .seg-btn.active {
+            background: #1e4e79;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(30, 78, 121, 0.28);
+        }
+
+        body.theme-night .seg-btn.active {
+            background: #3b82f6;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+        }
+
+        .info-card {
+            transform: translateY(16px) scale(0.97);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+
+        .info-card.visible {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .hint-pill {
+            opacity: 0.82;
+            transition: opacity 0.4s ease;
+        }
+
+        @media (max-width: 640px) {
+            .hide-sm {
+                display: none;
             }
-
-            70% {
-                transform: scale(2.2);
-                opacity: 0;
-            }
-
-            100% {
-                transform: scale(2.2);
-                opacity: 0;
-            }
-        }
-
-        .heartbeat-ping {
-            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-        }
-
-        .card-crisp {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            transition: border-color 0.15s ease;
-        }
-
-        .card-crisp:hover {
-            border-color: #111111;
-        }
-
-        .receipt-divider {
-            border-bottom: 1px dashed #111111;
         }
     </style>
 </head>
 
-<body class="min-h-screen flex flex-col">
+<body>
+    <div id="canvas-container"></div>
+    <div id="badge-layer" class="badge-container"></div>
 
-    <!-- ===================================================================== -->
-    <!-- 1. TOP HEADER BAR (CLEAN & MINIMAL - ONLINE ONLY)                     -->
-    <!-- ===================================================================== -->
-    <header class="sticky top-0 z-30 bg-white border-b border-[#E5E7EB]">
-        <div
-            class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-
-            <!-- Left: Brand & Terminal Info -->
-            <div class="flex items-center gap-3">
-                <div
-                    class="w-9 h-9 bg-[#111111] text-white flex items-center justify-center rounded-lg font-extrabold text-sm tracking-tight shrink-0">
-                    PM
-                </div>
-                <div>
-                    <h1 class="text-lg font-extrabold tracking-tight text-[#111111] leading-tight">POS Monitor</h1>
-                    <p class="text-xs text-gray-500 font-medium">Kasir Utama • Terminal 01</p>
-                </div>
+    <!-- Top Left: Brand Header & Live Status -->
+    <div class="absolute top-4 left-4 z-10 flex flex-col gap-2">
+        <div class="glass-panel rounded-2xl px-4 py-3 flex items-center gap-3.5">
+            <div
+                class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1e4e79] to-[#2e6f9e] flex items-center justify-center shadow-md flex-shrink-0">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="1.8"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18M5 20V8l7-4 7 4v12M9 20v-6h6v6" />
+                </svg>
             </div>
-
-            <!-- Right: Active Cashier Badge & Live Real-Time Online Pill -->
-            <div class="flex flex-wrap items-center gap-2.5">
-
-                <div
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#14532D]/30 bg-[#14532D]/5 text-xs">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span
-                            class="heartbeat-ping absolute inline-flex h-full w-full rounded-full bg-[#14532D] opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#14532D]"></span>
-                    </span>
-                    <span id="heartbeatText" class="font-mono font-semibold text-[#14532D]">Online • Ping 2 dtk
-                        lalu</span>
-                </div>
-            </div>
-
-        </div>
-    </header>
-
-    <!-- ===================================================================== -->
-    <!-- MAIN CONTAINER (CENTERED, NO SIDEBAR, GENEROUS WHITESPACE)            -->
-    <!-- ===================================================================== -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-
-        <!-- =================================================================== -->
-        <!-- 2. TWO CORE KPI CARDS (2-COLUMN GRID)                               -->
-        <!-- =================================================================== -->
-        <section aria-label="Ringkasan Utama" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-            <!-- Card 1: Total Omzet -->
-            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Omzet</span>
-                    <span class="w-2 h-2 rounded-full bg-[#14532D]"></span>
-                </div>
-                <div class="mt-4 mb-2">
-                    <p class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-[#111111]">
-                        Rp 2.485.000
-                    </p>
-                </div>
-                <p class="text-xs text-gray-500">Akumulasi penjualan aktif pada terminal ini</p>
-            </div>
-
-            <!-- Card 2: Estimasi Tunai di Laci -->
-            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Estimasi Tunai di
-                        Laci</span>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-[13.5px] font-bold tracking-tight text-slate-900 leading-none">Denah Restoran
+                        U-Shape</h1>
                     <span
-                        class="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-gray-600">
-                        CASH DRAWER
+                        class="font-mono-code text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-blue-900/10 text-[#1e4e79] hide-sm">3D</span>
+                </div>
+                <div class="flex items-center gap-2.5 mt-1.5 text-[11px] font-medium text-slate-600">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                        <span id="stat-total">12 Meja</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span id="stat-empty">12 Kosong</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                        <span id="stat-occupied">0 Terisi</span>
                     </span>
                 </div>
-                <div class="mt-4 mb-2">
-                    <p class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-[#111111]">
-                        Rp 1.135.000
-                    </p>
-                </div>
-                <p class="font-mono text-xs text-gray-500">Modal Rp 300.000 + Tunai Rp 835.000</p>
             </div>
+        </div>
+    </div>
 
-        </section>
+    <!-- Top Right: Camera & Mood Controls -->
+    <div class="absolute top-4 right-4 z-10 flex flex-col items-end gap-2">
+        <div class="glass-panel rounded-2xl p-1 flex items-center gap-0.5">
+            <button id="btn-3d" class="seg-btn active" title="Tampilan Isometric 3D">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="m3.27 6.96 8.73 5.05 8.73-5.05M12 22.08V12" />
+                </svg>
+                <span class="hide-sm">Isometric</span>
+            </button>
+            <button id="btn-2d" class="seg-btn" title="Tampilan Denah Atas">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <path stroke-linecap="round" d="M9 3v18M15 9h6M3 15h6" />
+                </svg>
+                <span class="hide-sm">Denah</span>
+            </button>
+            <button id="btn-yard" class="seg-btn" title="Fokus Area Halaman Outdoor">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 3a9 9 0 0 0-9 9h18a9 9 0 0 0-9-9zM12 12v9M8 21h8" />
+                </svg>
+                <span class="hide-sm">Halaman</span>
+            </button>
+        </div>
 
-        <!-- =================================================================== -->
-        <!-- 3. COMPACT OPERATIONAL BREAKDOWN (2-COLUMN GRID)                    -->
-        <!-- =================================================================== -->
-        <section aria-label="Rincian Operasional" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-            <!-- Left Card: Metode Pembayaran -->
-            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-5">
-                    <h2 class="text-base font-bold text-[#111111]">Metode Pembayaran</h2>
-                    <span class="font-mono text-xs text-gray-400">Rp 2.485.000</span>
-                </div>
-
-                <div class="space-y-4">
-                    <!-- QRIS -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs mb-1.5">
-                            <span class="font-semibold text-[#111111]">QRIS</span>
-                            <span class="font-mono font-semibold text-[#111111]">Rp 1.350.000</span>
-                        </div>
-                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
-                            <div class="h-full bg-[#14532D] rounded-full" style="width: 54.3%"></div>
-                        </div>
-                    </div>
-
-                    <!-- Tunai -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs mb-1.5">
-                            <span class="font-semibold text-[#111111]">Tunai</span>
-                            <span class="font-mono font-semibold text-[#111111]">Rp 835.000</span>
-                        </div>
-                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
-                            <div class="h-full bg-[#111111] rounded-full" style="width: 33.6%"></div>
-                        </div>
-                    </div>
-
-                    <!-- Debit / Transfer -->
-                    <div>
-                        <div class="flex items-center justify-between text-xs mb-1.5">
-                            <span class="font-semibold text-[#111111]">Debit / Transfer</span>
-                            <span class="font-mono font-semibold text-[#111111]">Rp 300.000</span>
-                        </div>
-                        <div class="w-full h-2.5 bg-[#FAFAFA] border border-[#E5E7EB] rounded-full overflow-hidden">
-                            <div class="h-full bg-gray-400 rounded-full" style="width: 12.1%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Card: Menu Terlaris (Top 4) -->
-            <div class="card-crisp rounded-xl p-6 flex flex-col justify-between">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-base font-bold text-[#111111]">Menu Terlaris</h2>
-                    <span class="font-mono text-xs text-gray-400">TOP 4</span>
-                </div>
-
-                <div class="divide-y divide-[#E5E7EB]">
-                    <!-- Item 1 -->
-                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span
-                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#14532D] text-white flex items-center justify-center shrink-0">1</span>
-                            <span class="font-semibold text-[#111111] truncate">Es Kopi Susu Gula Aren</span>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0 font-mono">
-                            <span class="text-gray-500">24x</span>
-                            <span class="font-semibold text-[#111111]">Rp 672.000</span>
-                        </div>
-                    </div>
-
-                    <!-- Item 2 -->
-                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span
-                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">2</span>
-                            <span class="font-semibold text-[#111111] truncate">Butter Croissant</span>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0 font-mono">
-                            <span class="text-gray-500">18x</span>
-                            <span class="font-semibold text-[#111111]">Rp 450.000</span>
-                        </div>
-                    </div>
-
-                    <!-- Item 3 -->
-                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span
-                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">3</span>
-                            <span class="font-semibold text-[#111111] truncate">Hot Cappuccino</span>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0 font-mono">
-                            <span class="text-gray-500">15x</span>
-                            <span class="font-semibold text-[#111111]">Rp 420.000</span>
-                        </div>
-                    </div>
-
-                    <!-- Item 4 -->
-                    <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span
-                                class="font-mono text-[11px] font-bold w-5 h-5 rounded bg-[#FAFAFA] border border-[#E5E7EB] text-[#111111] flex items-center justify-center shrink-0">4</span>
-                            <span class="font-semibold text-[#111111] truncate">Iced Matcha Latte</span>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0 font-mono">
-                            <span class="text-gray-500">12x</span>
-                            <span class="font-semibold text-[#111111]">Rp 384.000</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </section>
-
-        <!-- =================================================================== -->
-        <!-- 4. LIVE TRANSACTION LIST ("TRANSAKSI TERBARU" - 4 COLUMNS ONLY)     -->
-        <!-- =================================================================== -->
-        <section aria-label="Transaksi Terbaru" class="card-crisp rounded-xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
-                <div>
-                    <h2 class="text-base font-bold text-[#111111]">Transaksi Terbaru</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Klik baris transaksi untuk melihat rincian struk</p>
-                </div>
-                <span class="font-mono text-xs text-gray-500">6 Terakhir</span>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr
-                            class="bg-[#FAFAFA] border-b border-[#E5E7EB] text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                            <th class="py-3 px-6">No. Struk</th>
-                            <th class="py-3 px-6">Waktu</th>
-                            <th class="py-3 px-6">Metode</th>
-                            <th class="py-3 px-6 text-right">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody id="transactionTableBody" class="divide-y divide-[#E5E7EB] text-xs">
-                        <!-- Injected by JS -->
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- ===================================================================== -->
-    <!-- RECEIPT DETAIL MODAL                                                  -->
-    <!-- ===================================================================== -->
-    <div id="receiptModal"
-        class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
-        onclick="closeReceiptModal(event)">
-        <div class="bg-white border-2 border-[#111111] rounded-xl max-w-sm w-full overflow-hidden shadow-xl"
-            onclick="event.stopPropagation()">
-
-            <!-- Modal Header -->
-            <div class="bg-[#111111] text-white px-5 py-3.5 flex items-center justify-between">
-                <span class="font-mono text-xs font-bold tracking-wider uppercase">Detail Struk</span>
-                <button onclick="closeReceiptModal()" class="text-gray-300 hover:text-white cursor-pointer p-1"
-                    aria-label="Tutup">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        <div class="flex items-center gap-2">
+            <!-- Lighting Mood Toggle -->
+            <div class="glass-panel rounded-xl p-1 flex items-center gap-0.5">
+                <button data-mood="day" class="seg-btn active !px-2.5 !py-1.5" title="Pencahayaan Siang">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="4" />
+                        <path stroke-linecap="round"
+                            d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+                    </svg>
+                </button>
+                <button data-mood="sunset" class="seg-btn !px-2.5 !py-1.5" title="Pencahayaan Sore (Golden Hour)">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 10V2m-7.07 8.93 1.41 1.41M2 18h20M5 22h14M17.66 12.34l1.41-1.41M8 18a4 4 0 0 1 8 0" />
+                    </svg>
+                </button>
+                <button data-mood="night" class="seg-btn !px-2.5 !py-1.5" title="Pencahayaan Malam Bistro">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                     </svg>
                 </button>
             </div>
 
-            <!-- Receipt Content -->
-            <div class="p-5 space-y-4">
-                <div class="text-center pb-3 receipt-divider">
-                    <p class="font-extrabold text-sm text-[#111111]">KOPI KALA — TERMINAL 01</p>
-                    <p id="modalReceiptId" class="font-mono text-xs font-bold text-[#14532D] mt-1">#TRX-048</p>
-                    <p id="modalTimestamp" class="font-mono text-[11px] text-gray-500 mt-0.5">12:28 WITA</p>
-                </div>
-
-                <!-- Purchased Items -->
-                <div id="modalItemsList" class="space-y-2.5 pb-3 receipt-divider text-xs">
-                    <!-- Injected by JS -->
-                </div>
-
-                <!-- Payment & Total -->
-                <div class="space-y-1.5 text-xs font-mono">
-                    <div class="flex justify-between text-gray-500">
-                        <span>Metode Bayar</span>
-                        <span id="modalMethod" class="font-sans font-semibold text-[#111111]">QRIS</span>
-                    </div>
-                    <div class="flex justify-between text-sm font-bold text-[#111111] pt-1">
-                        <span>TOTAL</span>
-                        <span id="modalTotal">Rp 0</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Modal Footer -->
-            <div class="px-5 py-3 bg-[#FAFAFA] border-t border-[#E5E7EB] flex justify-end">
-                <button onclick="closeReceiptModal()"
-                    class="w-full py-2 rounded-lg bg-[#111111] text-white text-xs font-semibold hover:bg-[#14532D] transition cursor-pointer">
-                    Tutup
-                </button>
-            </div>
-
+            <!-- Toggle Badge Visibility -->
+            <button id="btn-badges"
+                class="glass-panel rounded-xl px-2.5 py-2 text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                title="Tampilkan / Sembunyikan Label Meja">
+                <svg id="icon-eye-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                </svg>
+            </button>
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- VANILLA JS: HEARTBEAT COUNTER & TRANSACTION RECEIPT MODAL             -->
-    <!-- ===================================================================== -->
-    <script>
-        // 1. Live Heartbeat Ping Simulation (1s - 5s loop)
-        let pingSeconds = 2;
-        setInterval(() => {
-            pingSeconds++;
-            if (pingSeconds > 5) {
-                pingSeconds = 1;
-            }
-            document.getElementById('heartbeatText').textContent = `Online • Ping ${pingSeconds} dtk lalu`;
-        }, 1000);
-
-        // 2. Realistic Indonesian F&B Transactions (6 items)
-        const transactions = [
-            {
-                id: '#TRX-048',
-                time: '12:28',
-                method: 'QRIS',
-                total: 81000,
-                items: [
-                    { name: 'Es Kopi Susu Gula Aren', qty: 2, price: 28000 },
-                    { name: 'Butter Croissant', qty: 1, price: 25000 }
-                ]
-            },
-            {
-                id: '#TRX-047',
-                time: '12:21',
-                method: 'Tunai',
-                total: 60000,
-                items: [
-                    { name: 'Hot Cappuccino', qty: 1, price: 28000 },
-                    { name: 'Iced Matcha Latte', qty: 1, price: 32000 }
-                ]
-            },
-            {
-                id: '#TRX-046',
-                time: '12:14',
-                method: 'QRIS',
-                total: 56000,
-                items: [
-                    { name: 'Es Kopi Susu Gula Aren', qty: 2, price: 28000 }
-                ]
-            },
-            {
-                id: '#TRX-045',
-                time: '12:05',
-                method: 'Debit',
-                total: 114000,
-                items: [
-                    { name: 'Iced Matcha Latte', qty: 2, price: 32000 },
-                    { name: 'Butter Croissant', qty: 2, price: 25000 }
-                ]
-            },
-            {
-                id: '#TRX-044',
-                time: '11:53',
-                method: 'Tunai',
-                total: 53000,
-                items: [
-                    { name: 'Hot Cappuccino', qty: 1, price: 28000 },
-                    { name: 'Butter Croissant', qty: 1, price: 25000 }
-                ]
-            },
-            {
-                id: '#TRX-043',
-                time: '11:42',
-                method: 'QRIS',
-                total: 84000,
-                items: [
-                    { name: 'Es Kopi Susu Gula Aren', qty: 3, price: 28000 }
-                ]
-            }
-        ];
-
-        function formatRupiah(amount) {
-            return 'Rp ' + amount.toLocaleString('id-ID');
-        }
-
-        function getMethodBadge(method) {
-            if (method === 'QRIS') {
-                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#14532D]/10 text-[#14532D] border border-[#14532D]/25">QRIS</span>`;
-            }
-            if (method === 'Tunai') {
-                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#111111] text-white">Tunai</span>`;
-            }
-            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#FAFAFA] text-[#111111] border border-[#E5E7EB]">Debit</span>`;
-        }
-
-        function renderTransactions() {
-            const tbody = document.getElementById('transactionTableBody');
-            tbody.innerHTML = transactions.map(tx => `
-        <tr onclick="openReceiptModal('${tx.id}')" class="hover:bg-[#FAFAFA] transition cursor-pointer">
-          <td class="py-3.5 px-6 font-mono font-semibold text-[#111111] whitespace-nowrap">${tx.id}</td>
-          <td class="py-3.5 px-6 font-mono text-gray-500 whitespace-nowrap">${tx.time}</td>
-          <td class="py-3.5 px-6 whitespace-nowrap">${getMethodBadge(tx.method)}</td>
-          <td class="py-3.5 px-6 font-mono font-bold text-[#111111] text-right whitespace-nowrap">${formatRupiah(tx.total)}</td>
-        </tr>
-      `).join('');
-        }
-
-        function openReceiptModal(txId) {
-            const tx = transactions.find(t => t.id === txId);
-            if (!tx) return;
-
-            document.getElementById('modalReceiptId').textContent = tx.id;
-            document.getElementById('modalTimestamp').textContent = `${tx.time} WITA`;
-            document.getElementById('modalMethod').textContent = tx.method;
-            document.getElementById('modalTotal').textContent = formatRupiah(tx.total);
-
-            document.getElementById('modalItemsList').innerHTML = tx.items.map(item => `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <p class="font-semibold text-[#111111]">${item.name}</p>
-            <p class="font-mono text-[11px] text-gray-500">${item.qty} x ${formatRupiah(item.price)}</p>
-          </div>
-          <span class="font-mono font-semibold text-[#111111]">${formatRupiah(item.qty * item.price)}</span>
+    <!-- Bottom Left: Refined Legend -->
+    <div class="absolute bottom-4 left-4 z-10 glass-panel rounded-2xl p-3.5 text-[11.5px] text-slate-600 min-w-[205px]">
+        <div
+            class="font-bold text-slate-900 border-b border-slate-200/70 pb-1.5 mb-2 flex justify-between items-center">
+            <span>Legenda Area</span>
+            <span class="font-mono-code text-[9.5px] text-slate-500 font-medium">GEDUNG U</span>
         </div>
-      `).join('');
+        <div class="flex flex-col gap-1.5">
+            <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-[4px] bg-[#23537d] ring-1 ring-black/10 inline-block flex-shrink-0"></span>
+                <span>Dinding Biru Utama</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <span
+                    class="w-3 h-3 rounded-[4px] bg-[#e5dccb] ring-1 ring-amber-900/20 inline-block flex-shrink-0"></span>
+                <span>Indoor Terrazzo <span class="text-slate-400">(8 meja)</span></span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <span
+                    class="w-3 h-3 rounded-[4px] bg-[#6fa154] ring-1 ring-green-900/25 inline-block flex-shrink-0"></span>
+                <span>Halaman Outdoor <span class="text-slate-400">(4 meja)</span></span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <span
+                    class="w-3 h-3 rounded-full bg-gradient-to-tr from-[#c96f4a] via-[#e2b34c] to-[#4c8f88] ring-1 ring-black/10 inline-block flex-shrink-0"></span>
+                <span>Payung & Meja Patio</span>
+            </div>
+            <div class="flex items-center gap-3 pt-1.5 mt-1 border-t border-slate-200/70 text-[10.5px]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Kosong</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    Terisi</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                    Dipilih</span>
+            </div>
+        </div>
+    </div>
 
-            document.getElementById('receiptModal').classList.remove('hidden');
+    <!-- Bottom Center Subtle Interaction Hint -->
+    <div
+        class="hint-pill absolute bottom-4 left-1/2 -translate-x-1/2 z-10 glass-panel rounded-full px-3.5 py-1.5 text-[10.5px] font-medium text-slate-600 pointer-events-none hide-sm whitespace-nowrap">
+        Seret untuk putar · Gulir untuk zoom · Klik meja untuk detail
+    </div>
+
+    <!-- Bottom Right: Selected Table Detail Card -->
+    <div id="info-card" class="info-card absolute bottom-4 right-4 z-10 glass-panel rounded-2xl p-4 w-[240px]">
+        <div class="flex items-start justify-between gap-2">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="card-code" class="font-mono-code text-sm font-bold text-slate-900">M-01</span>
+                    <span id="card-status"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700">Kosong</span>
+                </div>
+                <div id="card-label" class="text-xs font-semibold text-slate-600 mt-0.5">Meja 01</div>
+            </div>
+            <button id="card-close"
+                class="w-6 h-6 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-500 cursor-pointer transition"
+                title="Tutup">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-200/70 flex flex-col gap-1.5 text-[11.5px]">
+            <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Zona</span>
+                <span id="card-zone" class="font-semibold text-slate-800 text-right">Indoor Wing Kiri</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-500">Kapasitas</span>
+                <span id="card-seats" class="font-semibold text-slate-800">6 Kursi</span>
+            </div>
+            <div id="card-orders-row" class="flex justify-between hidden">
+                <span class="text-slate-500">Pesanan Aktif</span>
+                <span id="card-orders" class="font-bold text-red-600">0x</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+        const container = document.getElementById('canvas-container');
+        const badgeLayer = document.getElementById('badge-layer');
+
+        // =========================================================================
+        // 1. PROCEDURAL TEXTURES (Tanpa dependensi file eksternal)
+        // =========================================================================
+        function configureTex(canvas, repeatX = 1, repeatY = 1) {
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 8;
+            return tex;
         }
 
-        function closeReceiptModal(event) {
-            if (!event || event.target.id === 'receiptModal') {
-                document.getElementById('receiptModal').classList.add('hidden');
+        function createTerrazzoTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#eee6d8';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Subtle mineral flecks
+            const palette = ['#d6c7b0', '#c2b39c', '#a99a84', '#f7f2e8', '#b89f82', '#8f9aa3'];
+            let seed = 42;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let i = 0; i < 650; i++) {
+                ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+                const x = rand() * 512;
+                const y = rand() * 512;
+                const r = 1.2 + rand() * 5.2;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                const pts = 3 + Math.floor(rand() * 3);
+                for (let p = 1; p < pts; p++) {
+                    const a = (p / pts) * Math.PI * 2 + rand() * 0.4;
+                    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+                }
+                ctx.closePath();
+                ctx.globalAlpha = 0.25 + rand() * 0.35;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Delicate architectural tile grout
+            ctx.strokeStyle = 'rgba(130, 118, 100, 0.22)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= 512; i += 128) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            return configureTex(c, 0.28, 0.28);
+        }
+
+        function createWoodTexture(base = '#be9364', grain = '#936a42', rx = 1, ry = 1) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = base;
+            ctx.fillRect(0, 0, 512, 512);
+
+            let seed = 109;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let i = 0; i < 120; i++) {
+                ctx.strokeStyle = grain;
+                ctx.globalAlpha = 0.08 + rand() * 0.14;
+                ctx.lineWidth = 1 + rand() * 4;
+                ctx.beginPath();
+                const y0 = rand() * 512;
+                ctx.moveTo(0, y0);
+                ctx.bezierCurveTo(170, y0 + (rand() - 0.5) * 18, 340, y0 + (rand() - 0.5) * 18, 512, y0);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            return configureTex(c, rx, ry);
+        }
+
+        function createStonePatioTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#d8cdba';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const rows = 4;
+            const rowH = 512 / rows;
+            const cols = 2;
+            const colW = 512 / cols;
+            const tones = ['#dfd5c4', '#d4c7b3', '#cbbca6', '#dad0be'];
+            let seed = 77;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+            for (let r = 0; r < rows; r++) {
+                const offset = (r % 2) * (colW / 2);
+                for (let col = -1; col <= cols; col++) {
+                    ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+                    ctx.fillRect(col * colW + offset + 3, r * rowH + 3, colW - 6, rowH - 6);
+                }
+            }
+            // Subtle grain noise
+            for (let i = 0; i < 1600; i++) {
+                ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(90,78,60,0.08)';
+                ctx.fillRect(rand() * 512, rand() * 512, 2, 2);
+            }
+            return configureTex(c, 0.25, 0.25);
+        }
+
+        function createGrassTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#71a355';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const shades = ['#629248', '#7fb160', '#5a8742', '#89b969'];
+            let seed = 313;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let i = 0; i < 2400; i++) {
+                ctx.fillStyle = shades[Math.floor(rand() * shades.length)];
+                ctx.globalAlpha = 0.28 + rand() * 0.35;
+                ctx.beginPath();
+                ctx.ellipse(rand() * 512, rand() * 512, 2 + rand() * 9, 2 + rand() * 6, rand() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            return configureTex(c, 0.35, 0.35);
+        }
+
+        function createPlasterTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#23537d';
+            ctx.fillRect(0, 0, 256, 256);
+
+            let seed = 99;
+            const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let i = 0; i < 1800; i++) {
+                ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+                ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 3, 2 + rand() * 3);
+            }
+            return configureTex(c, 0.4, 0.4);
+        }
+
+        function createUmbrellaTexture(colorA, colorB) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 256;
+            const ctx = c.getContext('2d');
+            const stripes = 16;
+            const w = 512 / stripes;
+            for (let i = 0; i < stripes; i++) {
+                ctx.fillStyle = i % 2 === 0 ? colorA : colorB;
+                ctx.fillRect(i * w, 0, w + 0.5, 256);
+            }
+            // Subtle lower border trim
+            ctx.fillStyle = colorA;
+            ctx.fillRect(0, 232, 512, 24);
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        // =========================================================================
+        // 2. SCENE, RENDERER, ENVIRONMENT & CAMERA
+        // =========================================================================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#e8e2d7');
+        scene.fog = new THREE.Fog('#e8e2d7', 42, 92);
+
+        const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 200);
+        const camPresets = {
+            iso: { pos: new THREE.Vector3(11, 23, 25), target: new THREE.Vector3(0, 0.2, -0.5) },
+            top: { pos: new THREE.Vector3(0, 34, 0.01), target: new THREE.Vector3(0, 0, 0.2) },
+            yard: { pos: new THREE.Vector3(-4.5, 7.5, 11.5), target: new THREE.Vector3(0, 0.7, 0.6) }
+        };
+        camera.position.copy(camPresets.iso.pos);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        container.appendChild(renderer.domElement);
+
+        // Subtle procedural studio reflections
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.38;
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.06;
+        controls.minDistance = 5.5;
+        controls.maxDistance = 54;
+        controls.target.copy(camPresets.iso.target);
+
+        // Smooth camera lerp state (otomatis batal jika user menggeser manual)
+        let camLerpActive = false;
+        const camGoalPos = new THREE.Vector3();
+        const camGoalTarget = new THREE.Vector3();
+        controls.addEventListener('start', () => { camLerpActive = false; });
+
+        function flyCameraTo(pos, target) {
+            camGoalPos.copy(pos);
+            camGoalTarget.copy(target);
+            camLerpActive = true;
+        }
+
+        // Soft sky dome gradient
+        const skyUniforms = {
+            topColor: { value: new THREE.Color('#dfe8f0') },
+            bottomColor: { value: new THREE.Color('#e8e2d7') }
+        };
+        const skyMat = new THREE.ShaderMaterial({
+            uniforms: skyUniforms,
+            side: THREE.BackSide,
+            depthWrite: false,
+            vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+            fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 bottomColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          float t = smoothstep(-0.08, 0.55, h);
+          gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
+        }
+      `
+        });
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(85, 32, 16), skyMat));
+
+        // =========================================================================
+        // 3. LIGHTING & MOOD SYSTEM (Siang / Sore / Malam)
+        // =========================================================================
+        const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0xcabca6, 0.9);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff6e8, 1.55);
+        dirLight.position.set(16, 26, 14);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 65;
+        const d = 17;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        dirLight.shadow.normalBias = 0.03;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0xb6d3f5, 0.42);
+        fillLight.position.set(-16, 12, -12);
+        scene.add(fillLight);
+
+        // Warm Practical Lights (aktif dominan pada mode Sore & Malam)
+        const warmPointLights = [];
+        const bulbMaterials = [];
+        function addWarmPoint(x, y, z, dist = 12) {
+            const pl = new THREE.PointLight(0xffb56b, 0.0, dist, 1.6);
+            pl.position.set(x, y, z);
+            scene.add(pl);
+            warmPointLights.push(pl);
+            return pl;
+        }
+        addWarmPoint(-7, 2.1, -3.5, 11);
+        addWarmPoint(7, 2.1, -3.5, 11);
+        addWarmPoint(0, 2.2, 8.8, 11);
+        addWarmPoint(0, 3.0, 1.0, 14);
+
+        const moods = {
+            day: {
+                bg: '#e8e2d7', skyTop: '#dce6f0', skyBot: '#e8e2d7',
+                hemiColor: 0xf6f9ff, hemiGround: 0xcabca6, hemiInt: 0.9,
+                dirColor: 0xfff6e8, dirInt: 1.55, dirPos: [16, 26, 14],
+                fillColor: 0xb6d3f5, fillInt: 0.42,
+                exposure: 1.05, envInt: 0.38,
+                warmInt: 0.25, bulbEmissive: 0.55, nightBody: false
+            },
+            sunset: {
+                bg: '#ecd1bc', skyTop: '#8aa0c2', skyBot: '#f3be96',
+                hemiColor: 0xffd7b5, hemiGround: 0x7c5a4e, hemiInt: 0.72,
+                dirColor: 0xffa75e, dirInt: 1.75, dirPos: [-22, 11, 14],
+                fillColor: 0x7e9fd4, fillInt: 0.5,
+                exposure: 1.02, envInt: 0.3,
+                warmInt: 1.6, bulbEmissive: 1.6, nightBody: false
+            },
+            night: {
+                bg: '#141c2b', skyTop: '#0d1420', skyBot: '#22314a',
+                hemiColor: 0x4c6b96, hemiGround: 0x161d29, hemiInt: 0.45,
+                dirColor: 0x89aef0, dirInt: 0.55, dirPos: [-12, 22, -14],
+                fillColor: 0x3b4d70, fillInt: 0.25,
+                exposure: 1.12, envInt: 0.16,
+                warmInt: 4.5, bulbEmissive: 2.8, nightBody: true
+            }
+        };
+        let currentMood = 'day';
+        let targetMood = moods.day;
+
+        // =========================================================================
+        // 4. MATERIALS
+        // =========================================================================
+        const blueWallMat = new THREE.MeshStandardMaterial({
+            map: createPlasterTexture(),
+            roughness: 0.62,
+            metalness: 0.04
+        });
+        const wallCapMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.45 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.38, metalness: 0.65 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a25e, roughness: 0.28, metalness: 0.85 });
+        const indoorFloorMat = new THREE.MeshStandardMaterial({
+            map: createTerrazzoTexture(),
+            roughness: 0.42,
+            metalness: 0.03
+        });
+        const grassMat = new THREE.MeshStandardMaterial({
+            map: createGrassTexture(),
+            roughness: 0.92
+        });
+        const stonePatioMat = new THREE.MeshStandardMaterial({
+            map: createStonePatioTexture(),
+            roughness: 0.72
+        });
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0xc7bba6, roughness: 0.75 });
+        const woodMat = new THREE.MeshStandardMaterial({
+            map: createWoodTexture('#c79b69', '#996d3f'),
+            roughness: 0.36,
+            metalness: 0.04
+        });
+        const darkWoodMat = new THREE.MeshStandardMaterial({
+            map: createWoodTexture('#6b4b34', '#493120'),
+            roughness: 0.46
+        });
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.32, metalness: 0.82 });
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xaad4e6,
+            transparent: true,
+            opacity: 0.26,
+            roughness: 0.06,
+            metalness: 0.12,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            depthWrite: false
+        });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0x3b414c, roughness: 0.82 });
+        const boothVelvetMat = new THREE.MeshStandardMaterial({ color: 0x2f4b5e, roughness: 0.86 });
+        const terracottaMat = new THREE.MeshStandardMaterial({ color: 0xb9684b, roughness: 0.82 });
+
+        // =========================================================================
+        // 5. GROUND, PLINTH & CORRECTED U-SHAPE FLOOR
+        // =========================================================================
+        const mainGroup = new THREE.Group();
+        scene.add(mainGroup);
+
+        // Infinite subtle shadow catcher
+        const worldGround = new THREE.Mesh(
+            new THREE.PlaneGeometry(180, 180),
+            new THREE.MeshStandardMaterial({ color: 0xe3dcd0, roughness: 0.96 })
+        );
+        worldGround.rotation.x = -Math.PI / 2;
+        worldGround.position.y = -0.38;
+        worldGround.receiveShadow = true;
+        mainGroup.add(worldGround);
+
+        // Architectural diorama plinth base
+        const plinth = new THREE.Mesh(
+            new RoundedBoxGeometry(22.6, 0.22, 26.8, 3, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0xd5ccbd, roughness: 0.84 })
+        );
+        plinth.position.set(0, -0.28, 0.4);
+        plinth.receiveShadow = true;
+        plinth.castShadow = true;
+        mainGroup.add(plinth);
+
+        // Helper: Convert world (x, z) -> shape (x, -z) sehingga rotasi X = -PI/2 selaras penuh!
+        const sz = (z) => -z;
+
+        const uShape = new THREE.Shape();
+        uShape.moveTo(-9, sz(-11));
+        uShape.lineTo(-9, sz(4));
+        uShape.quadraticCurveTo(-9, sz(12), 0, sz(12));
+        uShape.quadraticCurveTo(9, sz(12), 9, sz(4));
+        uShape.lineTo(9, sz(-11));
+        uShape.lineTo(5, sz(-11));
+        uShape.lineTo(5, sz(3));
+        uShape.quadraticCurveTo(5, sz(7), 0, sz(7));
+        uShape.quadraticCurveTo(-5, sz(7), -5, sz(3));
+        uShape.lineTo(-5, sz(-11));
+        uShape.closePath();
+
+        const floorGeo = new THREE.ExtrudeGeometry(uShape, {
+            depth: 0.22,
+            bevelEnabled: true,
+            bevelThickness: 0.015,
+            bevelSize: 0.015,
+            bevelSegments: 2
+        });
+        const indoorFloor = new THREE.Mesh(floorGeo, indoorFloorMat);
+        indoorFloor.rotation.x = -Math.PI / 2;
+        indoorFloor.position.y = -0.22; // Permukaan atas tepat di y ≈ 0.0
+        indoorFloor.receiveShadow = true;
+        mainGroup.add(indoorFloor);
+
+        // Courtyard Lawn matching exact inner curve of the U-shape
+        const yardShape = new THREE.Shape();
+        yardShape.moveTo(-5, sz(-11));
+        yardShape.lineTo(-5, sz(3));
+        yardShape.quadraticCurveTo(-5, sz(7), 0, sz(7));
+        yardShape.quadraticCurveTo(5, sz(7), 5, sz(3));
+        yardShape.lineTo(5, sz(-11));
+        yardShape.closePath();
+
+        const yardGeo = new THREE.ExtrudeGeometry(yardShape, { depth: 0.14, bevelEnabled: false });
+        const courtyardMesh = new THREE.Mesh(yardGeo, grassMat);
+        courtyardMesh.rotation.x = -Math.PI / 2;
+        courtyardMesh.position.y = -0.20; // Top di y = -0.06
+        courtyardMesh.receiveShadow = true;
+        mainGroup.add(courtyardMesh);
+
+        // Rounded Travertine Stone Patio under M-09..M-12
+        function createRoundedRectShape(x, z, w, d, r) {
+            const s = new THREE.Shape();
+            const hw = w / 2, hd = d / 2;
+            s.moveTo(x - hw + r, sz(z - hd));
+            s.lineTo(x + hw - r, sz(z - hd));
+            s.quadraticCurveTo(x + hw, sz(z - hd), x + hw, sz(z - hd + r));
+            s.lineTo(x + hw, sz(z + hd - r));
+            s.quadraticCurveTo(x + hw, sz(z + hd), x + hw - r, sz(z + hd));
+            s.lineTo(x - hw + r, sz(z + hd));
+            s.quadraticCurveTo(x - hw, sz(z + hd), x - hw, sz(z + hd - r));
+            s.lineTo(x - hw, sz(z - hd + r));
+            s.quadraticCurveTo(x - hw, sz(z - hd), x - hw + r, sz(z - hd));
+            return s;
+        }
+
+        const patioBorderShape = createRoundedRectShape(0, 1.25, 8.15, 8.75, 1.75);
+        const patioBorder = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(patioBorderShape, { depth: 0.04, bevelEnabled: false }),
+            curbMat
+        );
+        patioBorder.rotation.x = -Math.PI / 2;
+        patioBorder.position.y = -0.06;
+        patioBorder.receiveShadow = true;
+        mainGroup.add(patioBorder);
+
+        const patioShape = createRoundedRectShape(0, 1.25, 7.8, 8.4, 1.6);
+        const patioMesh = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(patioShape, { depth: 0.055, bevelEnabled: false }),
+            stonePatioMat
+        );
+        patioMesh.rotation.x = -Math.PI / 2;
+        patioMesh.position.y = -0.06; // Top di y = -0.005
+        patioMesh.receiveShadow = true;
+        mainGroup.add(patioMesh);
+
+        // Stepping Stones from Pintu 2 (-5, -1) & toward upper garden fountain
+        function addSteppingStone(x, z, w = 0.72, d = 0.48) {
+            const stone = new THREE.Mesh(new RoundedBoxGeometry(w, 0.045, d, 2, 0.018), curbMat);
+            stone.position.set(x, -0.035, z);
+            stone.receiveShadow = true;
+            mainGroup.add(stone);
+        }
+        addSteppingStone(-4.5, -1.0, 0.85, 0.85);
+        addSteppingStone(-4.5, -0.1, 0.65, 0.45);
+        [[-0.0, -3.7], [0, -4.5], [0, -5.3]].forEach(([x, z]) => addSteppingStone(x, z, 0.95, 0.52));
+
+        // Front entrance landing walkway
+        const frontWalk = new THREE.Mesh(new RoundedBoxGeometry(3.8, 0.08, 1.9, 2, 0.025), stonePatioMat);
+        frontWalk.position.set(0, -0.14, 12.95);
+        frontWalk.receiveShadow = true;
+        mainGroup.add(frontWalk);
+
+        // Subtle welcome mat inside main door
+        const matMesh = new THREE.Mesh(
+            new RoundedBoxGeometry(2.1, 0.018, 0.85, 2, 0.008),
+            new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 0.95 })
+        );
+        matMesh.position.set(0, 0.01, 11.2);
+        matMesh.receiveShadow = true;
+        mainGroup.add(matMesh);
+
+        // =========================================================================
+        // 6. ARCHITECTURAL WALLS WITH REAL OPENINGS & CURVED RIBBONS
+        // =========================================================================
+        const wallH = 2.52;
+        const wallThick = 0.34;
+
+        function addBoxWall(x, y, z, w, h, d, mat = blueWallMat) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            m.position.set(x, y + h / 2, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            mainGroup.add(m);
+            return m;
+        }
+
+        function addWallWithOpenings(axis, fixedPos, start, end, openings, thick = wallThick) {
+            const sorted = [...openings].sort((a, b) => a.from - b.from);
+            let cursor = start;
+
+            const placeSpan = (from, to, y0, y1, mat) => {
+                const len = to - from;
+                if (len <= 0.005 || y1 - y0 <= 0.005) return;
+                const mid = (from + to) / 2;
+                if (axis === 'z') addBoxWall(fixedPos, y0, mid, thick, y1 - y0, len, mat);
+                else addBoxWall(mid, y0, fixedPos, len, y1 - y0, thick, mat);
+            };
+
+            // Top cutaway crisp white plaster cap sepanjang dinding
+            placeSpan(start, end, wallH, wallH + 0.065, wallCapMat);
+
+            sorted.forEach(op => {
+                if (op.from > cursor) placeSpan(cursor, op.from, 0, wallH, blueWallMat);
+                // Sill (bawah) & Lintel (atas)
+                if (op.sill > 0) placeSpan(op.from, op.to, 0, op.sill, blueWallMat);
+                if (op.head < wallH) placeSpan(op.from, op.to, op.head, wallH, blueWallMat);
+
+                // Bingkai aluminium & kaca
+                const len = op.to - op.from;
+                const mid = (op.from + op.to) / 2;
+                const oh = op.head - op.sill;
+                const frameThick = 0.06;
+
+                // Sill stone ledge for windows
+                if (op.type === 'window' && op.sill > 0) {
+                    if (axis === 'z') addBoxWall(fixedPos, op.sill - 0.03, mid, thick + 0.07, 0.055, len + 0.04, wallCapMat);
+                    else addBoxWall(mid, op.sill - 0.03, fixedPos, len + 0.04, 0.055, thick + 0.07, wallCapMat);
+                }
+
+                // Frame perimeter
+                const fDepth = thick * 0.62;
+                if (axis === 'z') {
+                    addBoxWall(fixedPos, op.sill, op.from + frameThick / 2, fDepth, oh, frameThick, trimMat);
+                    addBoxWall(fixedPos, op.sill, op.to - frameThick / 2, fDepth, oh, frameThick, trimMat);
+                    addBoxWall(fixedPos, op.head - frameThick, mid, fDepth, frameThick, len, trimMat);
+                    if (op.type === 'window') {
+                        addBoxWall(fixedPos, op.sill, mid, fDepth, frameThick, len, trimMat);
+                    }
+                    // Center mullion
+                    addBoxWall(fixedPos, op.sill, mid, fDepth * 0.72, oh, 0.045, trimMat);
+                    // Glass pane
+                    const g = new THREE.Mesh(new THREE.BoxGeometry(0.04, oh - 0.06, len - 0.06), glassMat);
+                    g.position.set(fixedPos, op.sill + oh / 2, mid);
+                    mainGroup.add(g);
+
+                    // Brass handles for doors
+                    if (op.type === 'door') {
+                        [-0.12, 0.12].forEach(off => {
+                            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 10), brassMat);
+                            handle.position.set(fixedPos + fDepth * 0.65, 1.05, mid + off);
+                            mainGroup.add(handle);
+                            const handleIn = handle.clone();
+                            handleIn.position.set(fixedPos - fDepth * 0.65, 1.05, mid + off);
+                            mainGroup.add(handleIn);
+                        });
+                    }
+                } else {
+                    addBoxWall(op.from + frameThick / 2, op.sill, fixedPos, frameThick, oh, fDepth, trimMat);
+                    addBoxWall(op.to - frameThick / 2, op.sill, fixedPos, frameThick, oh, fDepth, trimMat);
+                    addBoxWall(mid, op.head - frameThick, fixedPos, len, frameThick, fDepth, trimMat);
+                    if (op.type === 'window') {
+                        addBoxWall(mid, op.sill, fixedPos, len, frameThick, fDepth, trimMat);
+                    }
+                    addBoxWall(mid, op.sill, fixedPos, 0.045, oh, fDepth * 0.72, trimMat);
+                    const g = new THREE.Mesh(new THREE.BoxGeometry(len - 0.06, oh - 0.06, 0.04), glassMat);
+                    g.position.set(mid, op.sill + oh / 2, fixedPos);
+                    mainGroup.add(g);
+                }
+
+                cursor = op.to;
+            });
+
+            if (cursor < end) placeSpan(cursor, end, 0, wallH, blueWallMat);
+        }
+
+        // Dinding Eksterior Kiri & Kanan
+        const outerWindows = [
+            { from: -9.4, to: -6.4, sill: 0.56, head: 2.08, type: 'window' },
+            { from: -4.8, to: -2.0, sill: 0.56, head: 2.08, type: 'window' },
+            { from: -0.2, to: 2.6, sill: 0.56, head: 2.08, type: 'window' }
+        ];
+        addWallWithOpenings('z', -8.83, -11.0, 4.0, outerWindows);
+        addWallWithOpenings('z', 8.83, -11.0, 4.0, outerWindows);
+
+        // Dinding Belakang Ujung Kiri & Kanan
+        addWallWithOpenings('x', -10.83, -9.0, -5.0, [{ from: -8.1, to: -5.9, sill: 0.72, head: 2.08, type: 'window' }]);
+        addWallWithOpenings('x', -10.83, 5.0, 9.0, [{ from: 5.9, to: 8.1, sill: 0.72, head: 2.08, type: 'window' }]);
+
+        // Dinding Dalam Menghadap Halaman (Pintu 2 di x=-5.17, z=-1)
+        addWallWithOpenings('z', -5.17, -11.0, 3.0, [
+            { from: -9.2, to: -6.6, sill: 0.5, head: 2.08, type: 'window' },
+            { from: -5.0, to: -2.7, sill: 0.5, head: 2.08, type: 'window' },
+            { from: -1.95, to: -0.05, sill: 0.0, head: 2.18, type: 'door' },
+            { from: 0.65, to: 2.45, sill: 0.5, head: 2.08, type: 'window' }
+        ]);
+        addWallWithOpenings('z', 5.17, -11.0, 3.0, [
+            { from: -9.2, to: -6.6, sill: 0.5, head: 2.08, type: 'window' },
+            { from: -5.0, to: -2.7, sill: 0.5, head: 2.08, type: 'window' },
+            { from: -1.95, to: 0.05, sill: 0.5, head: 2.08, type: 'window' },
+            { from: 0.65, to: 2.45, sill: 0.5, head: 2.08, type: 'window' }
+        ]);
+
+        // Smooth Curved Ribbon Wall Builder
+        function buildCurvedRibbon(pts, offMin, offMax, yBase, height, mat, castShadow = true) {
+            const n = pts.length;
+            const normals = [];
+            for (let i = 0; i < n; i++) {
+                const pPrev = pts[Math.max(0, i - 1)];
+                const pNext = pts[Math.min(n - 1, i + 1)];
+                const tx = pNext.x - pPrev.x;
+                const tz = pNext.y - pPrev.y;
+                const len = Math.hypot(tx, tz) || 1;
+                normals.push({ x: -tz / len, z: tx / len, tx: tx / len, tz: tz / len });
+            }
+            const shape = new THREE.Shape();
+            for (let i = 0; i < n; i++) {
+                const px = pts[i].x + normals[i].x * offMax;
+                const pz = pts[i].y + normals[i].z * offMax;
+                if (i === 0) shape.moveTo(px, sz(pz));
+                else shape.lineTo(px, sz(pz));
+            }
+            for (let i = n - 1; i >= 0; i--) {
+                const px = pts[i].x + normals[i].x * offMin;
+                const pz = pts[i].y + normals[i].z * offMin;
+                shape.lineTo(px, sz(pz));
+            }
+            shape.closePath();
+
+            const mesh = new THREE.Mesh(
+                new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false }),
+                mat
+            );
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.position.y = yBase;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = true;
+            mainGroup.add(mesh);
+            return { mesh, normals };
+        }
+
+        function sampleSubCurve(curve, t0, t1, segs = 28) {
+            const out = [];
+            for (let i = 0; i <= segs; i++) {
+                const t = t0 + (t1 - t0) * (i / segs);
+                out.push(curve.getPoint(t));
+            }
+            return out;
+        }
+
+        function buildCurvedPanoramicWall(curve, t0, t1, offMin, offMax, sill, head, mullionCount = 4) {
+            const midOff = (offMin + offMax) / 2;
+            const pts = sampleSubCurve(curve, t0, t1, 28);
+            // Lower wainscot & top lintel & white cutaway cap
+            buildCurvedRibbon(pts, offMin, offMax, 0, sill, blueWallMat);
+            buildCurvedRibbon(pts, offMin, offMax, head, wallH - head, blueWallMat);
+            buildCurvedRibbon(pts, offMin, offMax, wallH, 0.065, wallCapMat);
+            // Stone window sill ledge
+            buildCurvedRibbon(pts, offMin - 0.03, offMax + 0.03, sill - 0.02, 0.055, wallCapMat, false);
+            // Solid piers di ujung kurva
+            const pierPts0 = sampleSubCurve(curve, t0, t0 + 0.08, 6);
+            buildCurvedRibbon(pierPts0, offMin, offMax, sill, head - sill, blueWallMat);
+            const pierPts1 = sampleSubCurve(curve, t1 - 0.08, t1, 6);
+            buildCurvedRibbon(pierPts1, offMin, offMax, sill, head - sill, blueWallMat);
+
+            // Glass ribbon & dark mullions
+            const glassPts = sampleSubCurve(curve, t0 + 0.075, t1 - 0.075, 22);
+            const { normals } = buildCurvedRibbon(glassPts, midOff - 0.022, midOff + 0.022, sill, head - sill, glassMat, false);
+            buildCurvedRibbon(glassPts, midOff - 0.06, midOff + 0.06, sill, 0.05, trimMat, false);
+            buildCurvedRibbon(glassPts, midOff - 0.06, midOff + 0.06, head - 0.05, 0.05, trimMat, false);
+
+            for (let i = 0; i <= mullionCount; i++) {
+                const idx = Math.round((i / mullionCount) * (glassPts.length - 1));
+                const p = glassPts[idx];
+                const nm = normals[idx];
+                const mul = new THREE.Mesh(new THREE.BoxGeometry(0.14, head - sill, 0.055), trimMat);
+                mul.position.set(p.x + nm.x * midOff, sill + (head - sill) / 2, p.y + nm.z * midOff);
+                mul.rotation.y = Math.atan2(nm.tx, nm.tz);
+                mul.castShadow = true;
+                mainGroup.add(mul);
             }
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeReceiptModal();
+        // Kurva luar bawah kiri & kanan (membuka celah pintu utama di tengah ~3.0m)
+        const outerLeftCurve = new THREE.QuadraticBezierCurve(new THREE.Vector2(-9, 4), new THREE.Vector2(-9, 12), new THREE.Vector2(0, 12));
+        const outerRightCurve = new THREE.QuadraticBezierCurve(new THREE.Vector2(9, 4), new THREE.Vector2(9, 12), new THREE.Vector2(0, 12));
+        // Inward offset (+thickness untuk kiri, -thickness untuk kanan)
+        buildCurvedPanoramicWall(outerLeftCurve, 0, 0.91, 0, wallThick, 0.56, 2.08, 4);
+        buildCurvedPanoramicWall(outerRightCurve, 0, 0.91, -wallThick, 0, 0.56, 2.08, 4);
+
+        // Kurva dalam halaman (menghadap ke outdoor patio)
+        const innerLeftCurve = new THREE.QuadraticBezierCurve(new THREE.Vector2(-5, 3), new THREE.Vector2(-5, 7), new THREE.Vector2(0, 7));
+        const innerRightCurve = new THREE.QuadraticBezierCurve(new THREE.Vector2(5, 3), new THREE.Vector2(5, 7), new THREE.Vector2(0, 7));
+        buildCurvedPanoramicWall(innerLeftCurve, 0, 1, 0, 0.32, 0.52, 2.08, 3);
+        buildCurvedPanoramicWall(innerRightCurve, 0, 1, -0.32, 0, 0.52, 2.08, 3);
+
+        // Main Entrance Double Glass Door (Pintu 1 at z ≈ 11.95)
+        const doorWidth = 3.12;
+        const doorCenterZ = 11.82;
+        // Lintel & top cap di atas pintu utama
+        addBoxWall(0, 2.18, doorCenterZ, doorWidth + 0.12, wallH - 2.18, wallThick, blueWallMat);
+        addBoxWall(0, wallH, doorCenterZ, doorWidth + 0.12, 0.065, wallThick, wallCapMat);
+        // Jamb frame
+        addBoxWall(-doorWidth / 2 + 0.04, 0, doorCenterZ, 0.08, 2.2, 0.24, trimMat);
+        addBoxWall(doorWidth / 2 - 0.04, 0, doorCenterZ, 0.08, 2.2, 0.24, trimMat);
+        addBoxWall(0, 0, doorCenterZ, 0.05, 2.2, 0.12, trimMat);
+        addBoxWall(0, 2.14, doorCenterZ, doorWidth, 0.07, 0.24, trimMat);
+        const door1Glass = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.12, 2.12, 0.05), glassMat);
+        door1Glass.position.set(0, 1.07, doorCenterZ);
+        mainGroup.add(door1Glass);
+        // Brass vertical pulls
+        [-0.14, 0.14].forEach(ox => {
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.55, 10), brassMat);
+            bar.position.set(ox, 1.05, doorCenterZ + 0.14);
+            mainGroup.add(bar);
+            const barIn = bar.clone();
+            barIn.position.z = doorCenterZ - 0.14;
+            mainGroup.add(barIn);
+        });
+        // Minimalist timber-slat entrance canopy
+        const canopy = new THREE.Mesh(new RoundedBoxGeometry(3.8, 0.12, 1.15, 2, 0.025), darkWoodMat);
+        canopy.position.set(0, 2.38, 12.55);
+        canopy.castShadow = true;
+        canopy.receiveShadow = true;
+        mainGroup.add(canopy);
+        const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.05, 1.2), trimMat);
+        canopyTrim.position.set(0, 2.43, 12.55);
+        mainGroup.add(canopyTrim);
+
+        // =========================================================================
+        // 7. WALL SCONCES, STRING LIGHTS, FOUNTAIN & TROPICAL PLANTS
+        // =========================================================================
+        function createSconce(x, y, z, rotY) {
+            const g = new THREE.Group();
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.05), trimMat);
+            g.add(plate);
+            const bulbMat = new THREE.MeshStandardMaterial({
+                color: 0xfff3d4,
+                emissive: 0xffb35c,
+                emissiveIntensity: 0.55,
+                roughness: 0.25
+            });
+            bulbMaterials.push(bulbMat);
+            const globe = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), bulbMat);
+            globe.position.set(0, 0.06, 0.09);
+            g.add(globe);
+            g.position.set(x, y, z);
+            g.rotation.y = rotY;
+            mainGroup.add(g);
+        }
+        // Interior wall sconces
+        [-6.0, -1.0].forEach(z => {
+            createSconce(-8.64, 1.68, z, Math.PI / 2);
+            createSconce(8.64, 1.68, z, -Math.PI / 2);
+        });
+        // Exterior entrance sconces
+        createSconce(-1.95, 1.65, 11.98, 0);
+        createSconce(1.95, 1.65, 11.98, 0);
+        // Courtyard wall sconces
+        [-5.8, -2.3, 0.3].forEach(z => {
+            createSconce(-4.98, 1.68, z, Math.PI / 2);
+            createSconce(4.98, 1.68, z, -Math.PI / 2);
         });
 
-        window.addEventListener('DOMContentLoaded', renderTransactions);
+        // Bistro String Lights across courtyard (tinggi melewati ujung payung!)
+        const stringPolePositions = [
+            [-5.12, -3.5], [5.12, -3.5],
+            [-5.12, 1.2], [5.12, 1.2],
+            [-5.12, 4.0], [5.12, 4.0]
+        ];
+        stringPolePositions.forEach(([px, pz]) => {
+            // Adjust pole X slightly on curved wall at z=4
+            const actualX = Math.abs(pz) > 3.2 && pz > 0 ? Math.sign(px) * 4.82 : px;
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.05, 8), trimMat);
+            pole.position.set(actualX, wallH + 0.52, pz);
+            mainGroup.add(pole);
+        });
+        const cableMat = new THREE.MeshBasicMaterial({ color: 0x26292e });
+        const stringSpans = [
+            [new THREE.Vector3(-5.12, 3.48, -3.5), new THREE.Vector3(5.12, 3.48, -3.5)],
+            [new THREE.Vector3(-5.12, 3.48, -3.5), new THREE.Vector3(5.12, 3.48, 1.2)],
+            [new THREE.Vector3(-5.12, 3.48, 1.2), new THREE.Vector3(5.12, 3.48, -3.5)],
+            [new THREE.Vector3(-5.12, 3.48, 1.2), new THREE.Vector3(4.82, 3.48, 4.0)],
+            [new THREE.Vector3(-4.82, 3.48, 4.0), new THREE.Vector3(5.12, 3.48, 1.2)]
+        ];
+        const stringBulbGeo = new THREE.SphereGeometry(0.052, 8, 8);
+        stringSpans.forEach(([a, b]) => {
+            const mid = a.clone().lerp(b, 0.5);
+            mid.y -= 0.42;
+            const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+            mainGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.012, 6, false), cableMat));
+            for (let i = 1; i < 8; i++) {
+                const pt = curve.getPoint(i / 8);
+                const bm = new THREE.MeshStandardMaterial({
+                    color: 0xfff5dc,
+                    emissive: 0xffb95f,
+                    emissiveIntensity: 0.65,
+                    roughness: 0.2
+                });
+                bulbMaterials.push(bm);
+                const bulb = new THREE.Mesh(stringBulbGeo, bm);
+                bulb.position.copy(pt);
+                bulb.position.y -= 0.05;
+                mainGroup.add(bulb);
+            }
+        });
+
+        // Minimalist Courtyard Fountain / Water Basin at (0, -6.9)
+        const fountain = new THREE.Group();
+        const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.22, 0.42, 32), curbMat);
+        basinOuter.position.y = 0.21;
+        basinOuter.castShadow = true;
+        basinOuter.receiveShadow = true;
+        fountain.add(basinOuter);
+        const waterDisc = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.98, 0.98, 0.36, 32),
+            new THREE.MeshPhysicalMaterial({ color: 0x5ca4b5, roughness: 0.08, metalness: 0.15, clearcoat: 1 })
+        );
+        waterDisc.position.y = 0.22;
+        fountain.add(waterDisc);
+        const spoutBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.72, 16), new THREE.MeshStandardMaterial({ color: 0x6c7278, roughness: 0.65 }));
+        spoutBase.position.y = 0.36;
+        fountain.add(spoutBase);
+        const spoutTop = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), brassMat);
+        spoutTop.position.y = 0.76;
+        fountain.add(spoutTop);
+        fountain.position.set(0, -0.05, -6.9);
+        mainGroup.add(fountain);
+
+        // Layered Tropical Planters & Foliage
+        const swayFoliage = [];
+        function createPlant(x, z, scale = 1.0, style = 'bush', yBase = -0.05) {
+            const g = new THREE.Group();
+            const pot = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.36 * scale, 0.27 * scale, 0.48 * scale, 16),
+                style === 'palm' ? terracottaMat : darkWoodMat
+            );
+            pot.position.y = 0.24 * scale;
+            pot.castShadow = true;
+            pot.receiveShadow = true;
+            g.add(pot);
+
+            const soil = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.33 * scale, 0.33 * scale, 0.04, 14),
+                new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 1 })
+            );
+            soil.position.y = 0.47 * scale;
+            g.add(soil);
+
+            const crown = new THREE.Group();
+            crown.position.y = 0.48 * scale;
+            const leafColors = [0x3f6e49, 0x4f8457, 0x60955c, 0x355c3f];
+
+            if (style === 'palm') {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * scale, 0.08 * scale, 0.9 * scale, 8), darkWoodMat);
+                stem.position.y = 0.45 * scale;
+                stem.castShadow = true;
+                crown.add(stem);
+
+                for (let i = 0; i < 7; i++) {
+                    const ang = (i / 7) * Math.PI * 2 + (x * 0.5);
+                    const frond = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.22 * scale, 0.95 * scale, 5),
+                        new THREE.MeshStandardMaterial({ color: leafColors[i % leafColors.length], roughness: 0.78 })
+                    );
+                    frond.scale.set(0.35, 1, 1);
+                    frond.position.set(Math.sin(ang) * 0.32 * scale, 0.96 * scale, Math.cos(ang) * 0.32 * scale);
+                    frond.rotation.z = -Math.sin(ang) * 0.95;
+                    frond.rotation.x = Math.cos(ang) * 0.95;
+                    frond.castShadow = true;
+                    crown.add(frond);
+                }
+            } else {
+                for (let i = 0; i < 4; i++) {
+                    const ang = (i / 4) * Math.PI * 2;
+                    const r = (i === 0 ? 0.38 : 0.28) * scale;
+                    const bush = new THREE.Mesh(
+                        new THREE.IcosahedronGeometry(r, 1),
+                        new THREE.MeshStandardMaterial({ color: leafColors[i % leafColors.length], roughness: 0.85 })
+                    );
+                    bush.position.set(i === 0 ? 0 : Math.cos(ang) * 0.2 * scale, (i === 0 ? 0.42 : 0.28) * scale, i === 0 ? 0 : Math.sin(ang) * 0.2 * scale);
+                    bush.scale.set(1, 0.85 + (i % 2) * 0.2, 1);
+                    bush.castShadow = true;
+                    crown.add(bush);
+                }
+            }
+
+            g.add(crown);
+            g.position.set(x, yBase, z);
+            mainGroup.add(g);
+            swayFoliage.push({ obj: crown, phase: x * 0.7 + z * 0.4 });
+        }
+
+        // Courtyard background palms & layered shrubs
+        createPlant(-3.6, -8.8, 1.35, 'palm');
+        createPlant(-2.0, -9.6, 1.15, 'bush');
+        createPlant(0.0, -9.9, 1.5, 'palm');
+        createPlant(2.0, -9.6, 1.15, 'bush');
+        createPlant(3.6, -8.8, 1.35, 'palm');
+        createPlant(-3.9, -5.8, 0.95, 'bush');
+        createPlant(3.9, -5.8, 0.95, 'bush');
+        // Subtle corner planters outside entrance
+        createPlant(-2.6, 12.6, 0.95, 'palm', -0.17);
+        createPlant(2.6, 12.6, 0.95, 'palm', -0.17);
+        // Small indoor accent planters
+        createPlant(-5.9, -10.0, 0.72, 'bush', 0);
+        createPlant(5.9, -10.0, 0.72, 'bush', 0);
+        createPlant(-0.85, 6.2, 0.62, 'bush', -0.05);
+        createPlant(0.85, 6.2, 0.62, 'bush', -0.05);
+
+        // =========================================================================
+        // 8. FURNITURE, TABLE DRESSING & INTERACTIVE TABLES (M-01..M-12)
+        // =========================================================================
+        const interactiveTables = [];
+        const tableBadges = [];
+        let selectedTableNumber = null;
+        let hoveredTableNumber = null;
+        let tableStatsMap = {};
+
+        function addTableSetting(parent, isRound, seats, width) {
+            // Tiny ceramic centerpiece (vas kecil + lentera lilin)
+            const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.015, 16), darkWoodMat);
+            tray.position.set(0, 0.79, 0);
+            parent.add(tray);
+
+            const vase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.032, 0.044, 0.11, 12),
+                new THREE.MeshStandardMaterial({ color: 0xf4f0ea, roughness: 0.25 })
+            );
+            vase.position.set(-0.04, 0.85, -0.02);
+            parent.add(vase);
+            const sprig = new THREE.Mesh(
+                new THREE.SphereGeometry(0.05, 8, 8),
+                new THREE.MeshStandardMaterial({ color: 0x4f8457, roughness: 0.8 })
+            );
+            sprig.position.set(-0.04, 0.93, -0.02);
+            parent.add(sprig);
+
+            // Tiny warm candle lantern
+            const candleMat = new THREE.MeshStandardMaterial({
+                color: 0xffefd0,
+                emissive: 0xffa73f,
+                emissiveIntensity: 0.7,
+                roughness: 0.2
+            });
+            bulbMaterials.push(candleMat);
+            const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.065, 10), candleMat);
+            candle.position.set(0.05, 0.825, 0.03);
+            parent.add(candle);
+
+            // Minimalist plates/coasters
+            const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8f6f2, roughness: 0.35 });
+            const plateGeo = new THREE.CylinderGeometry(0.088, 0.072, 0.016, 16);
+            if (isRound) {
+                for (let i = 0; i < seats; i++) {
+                    const a = (i / seats) * Math.PI * 2;
+                    const p = new THREE.Mesh(plateGeo, plateMat);
+                    p.position.set(Math.sin(a) * 0.54, 0.79, Math.cos(a) * 0.54);
+                    parent.add(p);
+                }
+            } else {
+                const perSide = seats === 6 ? 3 : 2;
+                const step = width / perSide;
+                const sx = -width / 2 + step / 2;
+                for (let i = 0; i < perSide; i++) {
+                    const px = sx + i * step;
+                    [-0.25, 0.25].forEach(pz => {
+                        const p = new THREE.Mesh(plateGeo, plateMat);
+                        p.position.set(px, 0.79, pz);
+                        parent.add(p);
+                    });
+                }
+            }
+        }
+
+        function buildChair(x, z, rotY) {
+            const chair = new THREE.Group();
+            const seat = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.075, 0.44, 2, 0.025), cushionMat);
+            seat.position.y = 0.45;
+            seat.castShadow = true;
+            seat.receiveShadow = true;
+            chair.add(seat);
+
+            const back = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.34, 0.055, 2, 0.02), woodMat);
+            back.position.set(0, 0.67, -0.19);
+            back.rotation.x = -0.08;
+            back.castShadow = true;
+            chair.add(back);
+
+            const legGeo = new THREE.CylinderGeometry(0.022, 0.016, 0.44, 8);
+            [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, metalMat);
+                leg.position.set(lx, 0.22, lz);
+                leg.castShadow = true;
+                chair.add(leg);
+            });
+
+            chair.position.set(x, 0, z);
+            chair.rotation.y = rotY;
+            return chair;
+        }
+
+        function buildBoothSofa(x, z, rotY) {
+            const sofa = new THREE.Group();
+            const base = new THREE.Mesh(new RoundedBoxGeometry(1.56, 0.36, 0.68, 2, 0.03), darkWoodMat);
+            base.position.y = 0.18;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            sofa.add(base);
+
+            const seat = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.13, 0.62, 3, 0.04), boothVelvetMat);
+            seat.position.set(0, 0.41, 0.02);
+            seat.castShadow = true;
+            seat.receiveShadow = true;
+            sofa.add(seat);
+
+            // Tufted vertical fluted backrest panels
+            const segs = 5;
+            const segW = 1.48 / segs;
+            for (let i = 0; i < segs; i++) {
+                const panel = new THREE.Mesh(new RoundedBoxGeometry(segW - 0.015, 0.56, 0.14, 3, 0.04), boothVelvetMat);
+                panel.position.set(-0.74 + segW / 2 + i * segW, 0.72, -0.27);
+                panel.castShadow = true;
+                sofa.add(panel);
+            }
+
+            const backCap = new THREE.Mesh(new RoundedBoxGeometry(1.56, 0.05, 0.17, 2, 0.02), darkWoodMat);
+            backCap.position.set(0, 1.01, -0.27);
+            sofa.add(backCap);
+
+            sofa.position.set(x, 0, z);
+            sofa.rotation.y = rotY;
+            return sofa;
+        }
+
+        const umbrellaPalettes = [
+            ['#c96f4a', '#f7efe3'], // Terracotta & Cream
+            ['#d6a23e', '#fbf4e6'], // Ochre Mustard & Cream
+            ['#468882', '#f2f7f5'], // Coastal Sage Teal & Cream
+            ['#b55d5c', '#faf0ed']  // Dusty Coral & Cream
+        ];
+
+        function buildTableMesh(tableData) {
+            const group = new THREE.Group();
+            group.position.set(tableData.x, 0, tableData.z);
+            group.rotation.y = (tableData.rotationDeg || 0) * (Math.PI / 180);
+            group.userData = {
+                tableNumber: tableData.tableNumber,
+                code: tableData.code,
+                label: tableData.label,
+                seats: tableData.seats,
+                zone: tableData.zone
+            };
+
+            const isOutdoor = tableData.tableNumber >= 9 && tableData.tableNumber <= 12;
+
+            if (tableData.shape === 'round') {
+                const r = tableData.seats >= 6 ? 0.84 : 0.76;
+                const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.065, 36), woodMat);
+                top.position.y = 0.75;
+                top.castShadow = true;
+                top.receiveShadow = true;
+                group.add(top);
+
+                // Subtle brass table edge ring
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 10, 40), brassMat);
+                rim.rotation.x = Math.PI / 2;
+                rim.position.y = 0.75;
+                group.add(rim);
+
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.72, 16), metalMat);
+                leg.position.y = 0.36;
+                leg.castShadow = true;
+                group.add(leg);
+
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.41, 0.045, 24), metalMat);
+                base.position.y = 0.022;
+                base.receiveShadow = true;
+                group.add(base);
+
+                const chairDist = tableData.seats >= 6 ? 1.12 : 1.04;
+                for (let i = 0; i < tableData.seats; i++) {
+                    const angle = (i / tableData.seats) * Math.PI * 2;
+                    group.add(buildChair(Math.sin(angle) * chairDist, Math.cos(angle) * chairDist, angle + Math.PI));
+                }
+
+                if (!isOutdoor) {
+                    addTableSetting(group, true, tableData.seats, r * 2);
+                } else {
+                    // Small outdoor lantern on patio table
+                    const lanternMat = new THREE.MeshStandardMaterial({ color: 0xffefd0, emissive: 0xffa73f, emissiveIntensity: 0.75 });
+                    bulbMaterials.push(lanternMat);
+                    const lBody = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), lanternMat);
+                    lBody.position.set(0.24, 0.84, 0.22);
+                    group.add(lBody);
+                    const lCap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.02, 10), metalMat);
+                    lCap.position.set(0.24, 0.905, 0.22);
+                    group.add(lCap);
+                }
+            } else {
+                const w = tableData.seats === 6 ? 1.84 : 1.24;
+                const d = 0.86;
+                const top = new THREE.Mesh(new RoundedBoxGeometry(w, 0.07, d, 2, 0.02), woodMat);
+                top.position.y = 0.75;
+                top.castShadow = true;
+                top.receiveShadow = true;
+                group.add(top);
+
+                // Apron frame beneath table
+                const apron = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.06, d - 0.16), darkWoodMat);
+                apron.position.y = 0.695;
+                group.add(apron);
+
+                const legGeo = new THREE.CylinderGeometry(0.028, 0.022, 0.72, 10);
+                [[-w / 2 + 0.11, -d / 2 + 0.11], [w / 2 - 0.11, -d / 2 + 0.11], [-w / 2 + 0.11, d / 2 - 0.11], [w / 2 - 0.11, d / 2 - 0.11]].forEach(([lx, lz]) => {
+                    const leg = new THREE.Mesh(legGeo, metalMat);
+                    leg.position.set(lx, 0.36, lz);
+                    leg.castShadow = true;
+                    group.add(leg);
+                });
+
+                if (tableData.tableNumber === 3 || tableData.tableNumber === 6) {
+                    group.add(buildBoothSofa(0, -0.82, 0));
+                    group.add(buildBoothSofa(0, 0.82, Math.PI));
+                } else {
+                    // Simetris sempurna untuk 4p maupun 6p!
+                    const perSide = tableData.seats === 6 ? 3 : 2;
+                    const step = w / perSide;
+                    const startX = -w / 2 + step / 2;
+                    for (let i = 0; i < perSide; i++) {
+                        const cx = startX + i * step;
+                        group.add(buildChair(cx, -0.68, 0));
+                        group.add(buildChair(cx, 0.68, Math.PI));
+                    }
+                }
+                addTableSetting(group, false, tableData.seats, w);
+            }
+
+            // Resort Striped Umbrella for Outdoor Tables (M-09..M-12)
+            if (isOutdoor) {
+                const [colA, colB] = umbrellaPalettes[tableData.tableNumber - 9];
+                const umbMat = new THREE.MeshStandardMaterial({
+                    map: createUmbrellaTexture(colA, colB),
+                    roughness: 0.75,
+                    side: THREE.DoubleSide
+                });
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 2.55, 12), darkWoodMat);
+                pole.position.y = 1.275;
+                pole.castShadow = true;
+                group.add(pole);
+
+                const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.46, 16, 1, true), umbMat);
+                canopy.position.y = 2.38;
+                canopy.castShadow = true;
+                canopy.receiveShadow = true;
+                group.add(canopy);
+
+                // Trim finial on top of umbrella
+                const finial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), brassMat);
+                finial.position.y = 2.63;
+                group.add(finial);
+
+                // Heavy stone umbrella base
+                const uBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.1, 16), curbMat);
+                uBase.position.y = 0.05;
+                group.add(uBase);
+            }
+
+            // Interactive Ground Ring Indicator (selected / occupied / hover)
+            const ringRadius = tableData.shape === 'round' ? (tableData.seats >= 6 ? 1.22 : 1.12) : (tableData.seats === 6 ? 1.18 : 0.98);
+            const ringGeo = new THREE.RingGeometry(ringRadius, ringRadius + 0.14, 48);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0x2563eb,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false
+            });
+            const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+            ringMesh.rotation.x = -Math.PI / 2;
+            ringMesh.position.y = 0.015;
+            group.add(ringMesh);
+            group.userData.ringMesh = ringMesh;
+            group.userData.ringMat = ringMat;
+
+            mainGroup.add(group);
+            interactiveTables.push(group);
+
+            // Floating HTML Badge (posisi outdoor dinaikkan di atas ujung payung!)
+            const badgeEl = document.createElement('div');
+            badgeEl.className = 'table-badge';
+            badgeEl.innerHTML = `<span class="badge-dot"></span><span class="font-mono-code">${tableData.code}</span><span class="badge-seats">${tableData.seats}p</span><span class="badge-stats hidden">0x</span>`;
+            badgeEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectTable(tableData.tableNumber);
+            });
+            badgeEl.addEventListener('mouseenter', () => {
+                hoveredTableNumber = tableData.tableNumber;
+                updateHighlights();
+            });
+            badgeEl.addEventListener('mouseleave', () => {
+                if (hoveredTableNumber === tableData.tableNumber) hoveredTableNumber = null;
+                updateHighlights();
+            });
+            badgeLayer.appendChild(badgeEl);
+
+            tableBadges.push({
+                element: badgeEl,
+                position: new THREE.Vector3(tableData.x, isOutdoor ? 2.95 : 1.48, tableData.z),
+                tableNumber: tableData.tableNumber
+            });
+        }
+
+        // Raw Table Data (100% kompatibel dengan skema asli)
+        const rawTables = [
+            { tableNumber: 1, shape: "round", seats: 6, code: "M-01", label: "Meja 01", rotationDeg: 0, x: -7, z: -8.5, zone: "Indoor Wing Kiri" },
+            { tableNumber: 2, shape: "rect", seats: 4, code: "M-02", label: "Meja 02", rotationDeg: 0, x: -7, z: -3.5, zone: "Indoor Wing Kiri" },
+            { tableNumber: 3, shape: "rect", seats: 4, code: "M-03", label: "Meja 03", rotationDeg: 0, x: -7, z: 1.5, zone: "Indoor Wing Kiri" },
+            { tableNumber: 4, shape: "rect", seats: 4, code: "M-04", label: "Meja 04", rotationDeg: 30, x: -3.8, z: 7.5, zone: "Indoor Lengkungan Bawah" },
+            { tableNumber: 5, shape: "rect", seats: 4, code: "M-05", label: "Meja 05", rotationDeg: -30, x: 3.8, z: 7.5, zone: "Indoor Lengkungan Bawah" },
+            { tableNumber: 6, shape: "rect", seats: 4, code: "M-06", label: "Meja 06", rotationDeg: 0, x: 7, z: 1.5, zone: "Indoor Wing Kanan" },
+            { tableNumber: 7, shape: "rect", seats: 4, code: "M-07", label: "Meja 07", rotationDeg: 0, x: 7, z: -3.5, zone: "Indoor Wing Kanan" },
+            { tableNumber: 8, shape: "rect", seats: 6, code: "M-08", label: "Meja 08", rotationDeg: 0, x: 7, z: -8.5, zone: "Indoor Wing Kanan" },
+            { tableNumber: 9, shape: "round", seats: 4, code: "M-09", label: "Meja 09", rotationDeg: 0, x: -2.2, z: -1.2, zone: "Area Outdoor Halaman" },
+            { tableNumber: 10, shape: "round", seats: 4, code: "M-10", label: "Meja 10", rotationDeg: 0, x: 2.2, z: -1.2, zone: "Area Outdoor Halaman" },
+            { tableNumber: 11, shape: "round", seats: 4, code: "M-11", label: "Meja 11", rotationDeg: 0, x: -2.2, z: 3.8, zone: "Area Outdoor Halaman" },
+            { tableNumber: 12, shape: "round", seats: 4, code: "M-12", label: "Meja 12", rotationDeg: 0, x: 2.2, z: 3.8, zone: "Area Outdoor Halaman" }
+        ];
+        rawTables.forEach(t => buildTableMesh(t));
+
+        // =========================================================================
+        // 9. INTERACTION, HIGHLIGHTS, DETAIL CARD & POSTMESSAGE CONTRACT
+        // =========================================================================
+        const infoCard = document.getElementById('info-card');
+        const cardCode = document.getElementById('card-code');
+        const cardLabel = document.getElementById('card-label');
+        const cardZone = document.getElementById('card-zone');
+        const cardSeats = document.getElementById('card-seats');
+        const cardStatus = document.getElementById('card-status');
+        const cardOrdersRow = document.getElementById('card-orders-row');
+        const cardOrders = document.getElementById('card-orders');
+
+        function updateSummaryCounters() {
+            let occupied = 0;
+            rawTables.forEach(t => {
+                const s = tableStatsMap[t.tableNumber];
+                if (s && s.orderCount > 0) occupied++;
+            });
+            document.getElementById('stat-total').textContent = `${rawTables.length} Meja`;
+            document.getElementById('stat-occupied').textContent = `${occupied} Terisi`;
+            document.getElementById('stat-empty').textContent = `${rawTables.length - occupied} Kosong`;
+        }
+
+        function updateInfoCard() {
+            if (selectedTableNumber == null) {
+                infoCard.classList.remove('visible');
+                return;
+            }
+            const data = rawTables.find(t => t.tableNumber === selectedTableNumber);
+            if (!data) {
+                infoCard.classList.remove('visible');
+                return;
+            }
+            const stats = tableStatsMap[data.tableNumber];
+            const count = stats ? stats.orderCount : 0;
+
+            cardCode.textContent = data.code;
+            cardLabel.textContent = data.label;
+            cardZone.textContent = data.zone;
+            cardSeats.textContent = `${data.seats} Kursi`;
+            if (count > 0) {
+                cardStatus.textContent = 'Terisi';
+                cardStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-600';
+                cardOrders.textContent = `${count}x`;
+                cardOrdersRow.classList.remove('hidden');
+            } else {
+                cardStatus.textContent = 'Kosong';
+                cardStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700';
+                cardOrdersRow.classList.add('hidden');
+            }
+            infoCard.classList.add('visible');
+        }
+
+        function selectTable(tableNumber) {
+            selectedTableNumber = tableNumber;
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'SELECT_TABLE', tableNumber }, '*');
+            }
+            updateHighlights();
+        }
+
+        function updateHighlights() {
+            interactiveTables.forEach(group => {
+                const tNum = group.userData.tableNumber;
+                const isSelected = tNum === selectedTableNumber;
+                const isHovered = tNum === hoveredTableNumber;
+                const stats = tableStatsMap[tNum];
+                const hasOrders = stats && stats.orderCount > 0;
+
+                if (isSelected) {
+                    group.userData.ringMat.color.setHex(0x2563eb);
+                    group.userData.ringMat.opacity = 0.92;
+                } else if (isHovered) {
+                    group.userData.ringMat.color.setHex(0x3b82f6);
+                    group.userData.ringMat.opacity = 0.55;
+                } else if (hasOrders) {
+                    group.userData.ringMat.color.setHex(0xef4444);
+                    group.userData.ringMat.opacity = 0.72;
+                } else {
+                    group.userData.ringMat.opacity = 0;
+                }
+            });
+
+            tableBadges.forEach(b => {
+                const isSelected = b.tableNumber === selectedTableNumber;
+                const isHovered = b.tableNumber === hoveredTableNumber;
+                const stats = tableStatsMap[b.tableNumber];
+                const count = stats ? stats.orderCount : 0;
+
+                b.element.classList.toggle('selected', isSelected);
+                b.element.classList.toggle('hovered', isHovered && !isSelected);
+                b.element.classList.toggle('occupied', count > 0);
+
+                const statsEl = b.element.querySelector('.badge-stats');
+                if (count > 0) {
+                    statsEl.textContent = `${count}x`;
+                    statsEl.classList.remove('hidden');
+                } else {
+                    statsEl.classList.add('hidden');
+                }
+            });
+
+            updateSummaryCounters();
+            updateInfoCard();
+        }
+
+        document.getElementById('card-close').addEventListener('click', () => {
+            selectedTableNumber = null;
+            updateHighlights();
+        });
+
+        // Raycaster dengan proteksi drag vs click
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let downX = 0, downY = 0;
+
+        function getTableFromPointer(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveTables, true);
+            if (!hits.length) return null;
+            let node = hits[0].object;
+            while (node && !node.userData?.tableNumber) node = node.parent;
+            return node?.userData?.tableNumber ?? null;
+        }
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            downX = e.clientX;
+            downY = e.clientY;
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+            const tNum = getTableFromPointer(e.clientX, e.clientY);
+            if (tNum !== null) selectTable(tNum);
+        });
+
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            const tNum = getTableFromPointer(e.clientX, e.clientY);
+            if (tNum !== hoveredTableNumber) {
+                hoveredTableNumber = tNum;
+                renderer.domElement.style.cursor = tNum !== null ? 'pointer' : 'grab';
+                updateHighlights();
+            }
+        });
+
+        // PostMessage Event Listener (Kontrak Parent App)
+        window.addEventListener('message', (event) => {
+            const data = event.data;
+            if (!data) return;
+
+            if (data.type === 'HIGHLIGHT_TABLE') {
+                selectedTableNumber = data.tableNumber;
+                updateHighlights();
+
+                const targetTable = interactiveTables.find(t => t.userData.tableNumber === selectedTableNumber);
+                if (targetTable) {
+                    const p = targetTable.position;
+                    flyCameraTo(
+                        new THREE.Vector3(p.x + (p.x >= 0 ? 5.5 : -5.5), 11.5, p.z + 9.5),
+                        new THREE.Vector3(p.x, 0.4, p.z)
+                    );
+                }
+            } else if (data.type === 'SYNC_TABLE_STATS') {
+                tableStatsMap = data.stats || {};
+                updateHighlights();
+            }
+        });
+
+        // =========================================================================
+        // 10. UI CONTROLS (View Presets, Mood Switcher, Badge Toggle)
+        // =========================================================================
+        const viewButtons = [
+            { id: 'btn-3d', preset: 'iso' },
+            { id: 'btn-2d', preset: 'top' },
+            { id: 'btn-yard', preset: 'yard' }
+        ];
+        viewButtons.forEach(({ id, preset }) => {
+            document.getElementById(id).addEventListener('click', () => {
+                viewButtons.forEach(v => document.getElementById(v.id).classList.toggle('active', v.id === id));
+                flyCameraTo(camPresets[preset].pos, camPresets[preset].target);
+            });
+        });
+
+        document.querySelectorAll('[data-mood]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentMood = btn.dataset.mood;
+                targetMood = moods[currentMood];
+                document.querySelectorAll('[data-mood]').forEach(b => b.classList.toggle('active', b === btn));
+                document.body.classList.toggle('theme-night', targetMood.nightBody);
+            });
+        });
+
+        let badgesVisible = true;
+        document.getElementById('btn-badges').addEventListener('click', () => {
+            badgesVisible = !badgesVisible;
+            badgeLayer.classList.toggle('badges-hidden', !badgesVisible);
+            document.getElementById('icon-eye-on').classList.toggle('hidden', !badgesVisible);
+            document.getElementById('icon-eye-off').classList.toggle('hidden', badgesVisible);
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 11. ANIMATION LOOP
+        // =========================================================================
+        const clock = new THREE.Clock();
+        const tempV = new THREE.Vector3();
+        const tmpColor = new THREE.Color();
+        const tmpPos = new THREE.Vector3();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Smooth camera preset transition
+            if (camLerpActive) {
+                camera.position.lerp(camGoalPos, 0.085);
+                controls.target.lerp(camGoalTarget, 0.085);
+                if (camera.position.distanceTo(camGoalPos) < 0.05 && controls.target.distanceTo(camGoalTarget) < 0.05) {
+                    camLerpActive = false;
+                }
+            }
+
+            // Smooth lighting mood blending
+            tmpColor.set(targetMood.bg);
+            scene.background.lerp(tmpColor, 0.06);
+            scene.fog.color.lerp(tmpColor, 0.06);
+            skyUniforms.topColor.value.lerp(tmpColor.set(targetMood.skyTop), 0.06);
+            skyUniforms.bottomColor.value.lerp(tmpColor.set(targetMood.skyBot), 0.06);
+            hemiLight.color.lerp(tmpColor.setHex(targetMood.hemiColor), 0.06);
+            hemiLight.groundColor.lerp(tmpColor.setHex(targetMood.hemiGround), 0.06);
+            hemiLight.intensity += (targetMood.hemiInt - hemiLight.intensity) * 0.06;
+            dirLight.color.lerp(tmpColor.setHex(targetMood.dirColor), 0.06);
+            dirLight.intensity += (targetMood.dirInt - dirLight.intensity) * 0.06;
+            tmpPos.set(...targetMood.dirPos);
+            dirLight.position.lerp(tmpPos, 0.06);
+            fillLight.color.lerp(tmpColor.setHex(targetMood.fillColor), 0.06);
+            fillLight.intensity += (targetMood.fillInt - fillLight.intensity) * 0.06;
+            renderer.toneMappingExposure += (targetMood.exposure - renderer.toneMappingExposure) * 0.06;
+            scene.environmentIntensity += (targetMood.envInt - scene.environmentIntensity) * 0.06;
+
+            warmPointLights.forEach(pl => {
+                pl.intensity += (targetMood.warmInt - pl.intensity) * 0.07;
+            });
+            bulbMaterials.forEach(m => {
+                m.emissiveIntensity += (targetMood.bulbEmissive - m.emissiveIntensity) * 0.07;
+            });
+
+            // Gentle breeze sway on foliage
+            swayFoliage.forEach(({ obj, phase }) => {
+                obj.rotation.z = Math.sin(t * 1.15 + phase) * 0.025;
+                obj.rotation.x = Math.cos(t * 0.9 + phase) * 0.018;
+            });
+
+            // Pulse selected table ring
+            interactiveTables.forEach(group => {
+                const isSelected = group.userData.tableNumber === selectedTableNumber;
+                const s = isSelected ? 1 + Math.sin(t * 4.2) * 0.045 : 1;
+                group.userData.ringMesh.scale.set(s, s, 1);
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+
+            // Update floating HTML badges projection & depth sorting
+            tableBadges.forEach(badge => {
+                tempV.copy(badge.position).project(camera);
+                if (tempV.z > 1 || tempV.z < -1) {
+                    badge.element.style.display = 'none';
+                    return;
+                }
+                const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(tempV.y * 0.5) + 0.5) * window.innerHeight;
+                const dist = camera.position.distanceTo(badge.position);
+
+                badge.element.style.display = 'flex';
+                badge.element.style.left = `${x}px`;
+                badge.element.style.top = `${y}px`;
+                badge.element.style.zIndex = String(
+                    badge.tableNumber === selectedTableNumber ? 1200 : Math.max(1, Math.round(1000 - dist * 10))
+                );
+            });
+        }
+
+        updateHighlights();
+        animate();
     </script>
 </body>
 

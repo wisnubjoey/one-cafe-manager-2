@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
 
   // Izinkan domain tunnel mengakses server dev & HMR Next.js
-  allowedDevOrigins: ["*.trycloudflare.com", "localhost:3000"],
+  allowedDevOrigins: ["*.trycloudflare.com", "localhost:3000", "*.ts.net"],
 
   images: {
     remotePatterns: [
@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
 
   experimental: {
     serverActions: {
-      allowedOrigins: ["*.trycloudflare.com", "localhost:3000"],
+      allowedOrigins: ["localhost:3000", "*.ts.net"],
     },
   },
   turbopack: {

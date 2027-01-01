@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   BarChart3Icon,
   CheckCircle2Icon,
+  ExternalLinkIcon,
   LayersIcon,
   Loader2Icon,
   RefreshCwIcon,
@@ -355,10 +357,13 @@ export function FloorPlan2Studio({
         });
         return;
       }
+      const target = designs.find((d) => d.id === designId);
       await refreshAllData(designId);
       setBanner({
         type: "success",
-        text: "Versi floor design aktif berhasil diperbarui.",
+        text: target
+          ? `Floor Design v${target.version} berhasil disamakan ke POS (/Dashboard/POS & API Kotlin).`
+          : "Versi floor design aktif berhasil disamakan ke POS.",
       });
     });
   }
@@ -847,7 +852,7 @@ export function FloorPlan2Studio({
                             }
                             className="h-4 w-4 accent-[#14532D]"
                           />
-                          Langsung aktifkan versi ini
+                          Langsung aktifkan &amp; samakan ke POS
                         </label>
                       </div>
                     </div>
@@ -995,9 +1000,17 @@ export function FloorPlan2Studio({
                         >
                           <CheckCircle2Icon className="h-3.5 w-3.5 text-[#14532D]" />
                           {selectedDesign.isActive
-                            ? "Sedang Aktif"
-                            : "Aktifkan Versi Ini"}
+                            ? "Sama dengan POS (Aktif)"
+                            : "Samakan ke POS"}
                         </button>
+
+                        <Link
+                          href="/Dashboard/POS"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2 text-xs font-semibold text-[#111111] transition hover:border-[#111111] hover:bg-white"
+                        >
+                          Buka POS Monitor
+                          <ExternalLinkIcon className="h-3.5 w-3.5 text-gray-500" />
+                        </Link>
 
                         <button
                           type="button"

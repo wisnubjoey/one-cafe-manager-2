@@ -1,5 +1,4 @@
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
-import { FloorPlanAiConfigError } from "@/modules/floor-plan/ai-generator";
 import {
   floorPlan2DraftSchema,
   normalizeFloorPlan2Draft,
@@ -8,6 +7,13 @@ import {
 } from "./schema";
 
 export const DEFAULT_FLOOR_PLAN_2_MODEL: FloorPlan2Model = "gemini-3.8-flash";
+
+export class FloorPlanAiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FloorPlanAiConfigError";
+  }
+}
 
 const FLOOR_PLAN_2_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,

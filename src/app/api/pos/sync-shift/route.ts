@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { posOfflineLogs, posShiftLogs } from "@/db/schema/POS";
 import { posOrderHistory, posOrderHistoryItems } from "@/db/schema/order-history";
 import { floorDesigns, floorTables } from "@/db/schema/floor-plan";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   formatTableLabelSnapshot,
@@ -54,7 +54,10 @@ type NormalizedOrder = {
   orderId: string;
   orderNumber: number;
   tableName: string;
+  hasExplicitFloorFields: boolean;
+  floorDesignId: number | null;
   floorTableId: number | null;
+  tableLabelSnapshot: string | null;
   guestCount: number;
   status: string;
   grandTotal: number;
@@ -103,13 +106,25 @@ function normalizeOrders(raw: unknown): NormalizedOrder[] {
       items.push({ title, quantity, price });
     }
 
+    const hasExplicitFloorFields =
+      Object.prototype.hasOwnProperty.call(order, "floorTableId") ||
+      Object.prototype.hasOwnProperty.call(order, "floorDesignId");
+    const parsedFloorDesignId = parseInteger(order.floorDesignId, 0);
     const parsedFloorTableId = parseInteger(order.floorTableId, 0);
+    const parsedSnapshot =
+      typeof order.tableLabelSnapshot === "string" &&
+      order.tableLabelSnapshot.trim() !== ""
+        ? order.tableLabelSnapshot.trim().slice(0, 120)
+        : null;
 
     orders.push({
       orderId,
       orderNumber: parseInteger(order.orderNumber, 0),
       tableName,
+      hasExplicitFloorFields,
+      floorDesignId: parsedFloorDesignId > 0 ? parsedFloorDesignId : null,
       floorTableId: parsedFloorTableId > 0 ? parsedFloorTableId : null,
+      tableLabelSnapshot: parsedSnapshot,
       guestCount: Math.max(0, parseInteger(order.guestCount, 0)),
       status,
       grandTotal: Math.max(0, parseInteger(order.grandTotal, 0)),
@@ -294,33 +309,106 @@ export async function POST(request: NextRequest) {
 
     const orders = normalizeOrders(body.orders);
     if (orders.length > 0) {
-      const activeDesign = await db.query.floorDesigns.findFirst({
-        where: eq(floorDesigns.isActive, true),
-        with: {
-          tables: {
-            orderBy: [asc(floorTables.tableNumber)],
-          },
-        },
-      });
+      const explicitTableIds = Array.from(
+        new Set(
+          orders
+            .map((o) => o.floorTableId)
+            .filter((id): id is number => id !== null && id > 0)
+        )
+      );
+      const orderIds = orders.map((o) => o.orderId);
+
+      const [activeDesign, explicitTables, existingOrderRows] =
+        await Promise.all([
+          db.query.floorDesigns.findFirst({
+            where: eq(floorDesigns.isActive, true),
+            with: {
+              tables: {
+                orderBy: [asc(floorTables.tableNumber)],
+              },
+            },
+          }),
+          explicitTableIds.length > 0
+            ? db.query.floorTables.findMany({
+                where: inArray(floorTables.id, explicitTableIds),
+                with: {
+                  design: {
+                    columns: {
+                      id: true,
+                      version: true,
+                    },
+                  },
+                },
+              })
+            : Promise.resolve([]),
+          db
+            .select({
+              orderId: posOrderHistory.orderId,
+              floorDesignId: posOrderHistory.floorDesignId,
+              floorTableId: posOrderHistory.floorTableId,
+              tableLabelSnapshot: posOrderHistory.tableLabelSnapshot,
+            })
+            .from(posOrderHistory)
+            .where(inArray(posOrderHistory.orderId, orderIds)),
+        ]);
+
+      const explicitTableById = new Map(explicitTables.map((t) => [t.id, t]));
+      const existingOrderById = new Map(
+        existingOrderRows.map((row) => [row.orderId, row])
+      );
 
       await db.transaction(async (tx) => {
         for (const order of orders) {
-          const matchedTable = activeDesign
-            ? resolveFloorTableMatch(activeDesign.tables, {
-                floorTableId: order.floorTableId,
-                tableName: order.tableName,
-              })
-            : null;
-          const floorDesignId =
-            activeDesign && matchedTable ? activeDesign.id : null;
-          const floorTableId = matchedTable ? matchedTable.id : null;
-          const tableLabelSnapshot =
-            activeDesign && matchedTable
-              ? formatTableLabelSnapshot(
-                  activeDesign.version,
-                  matchedTable.tableNumber
-                )
-              : null;
+          let floorDesignId: number | null = null;
+          let floorTableId: number | null = null;
+          let tableLabelSnapshot: string | null = null;
+
+          if (order.hasExplicitFloorFields) {
+            // Respect explicit 3D seat assignment (or explicit null) from POS client.
+            if (order.floorTableId !== null) {
+              const tableRecord = explicitTableById.get(order.floorTableId);
+              if (tableRecord) {
+                floorDesignId = tableRecord.floorDesignId;
+                floorTableId = tableRecord.id;
+                tableLabelSnapshot =
+                  order.tableLabelSnapshot ??
+                  formatTableLabelSnapshot(
+                    tableRecord.design.version,
+                    tableRecord.tableNumber
+                  );
+              } else {
+                tableLabelSnapshot = order.tableLabelSnapshot;
+              }
+            }
+          } else {
+            const existingOrder = existingOrderById.get(order.orderId);
+            if (
+              existingOrder &&
+              (existingOrder.floorDesignId !== null ||
+                existingOrder.tableLabelSnapshot !== null)
+            ) {
+              // Preserve historical floor assignment on legacy 200-order re-syncs.
+              floorDesignId = existingOrder.floorDesignId;
+              floorTableId = existingOrder.floorTableId;
+              tableLabelSnapshot = existingOrder.tableLabelSnapshot;
+            } else {
+              const matchedTable = activeDesign
+                ? resolveFloorTableMatch(activeDesign.tables, {
+                    tableName: order.tableName,
+                  })
+                : null;
+              floorDesignId =
+                activeDesign && matchedTable ? activeDesign.id : null;
+              floorTableId = matchedTable ? matchedTable.id : null;
+              tableLabelSnapshot =
+                activeDesign && matchedTable
+                  ? formatTableLabelSnapshot(
+                      activeDesign.version,
+                      matchedTable.tableNumber
+                    )
+                  : null;
+            }
+          }
 
           await tx
             .insert(posOrderHistory)
@@ -381,7 +469,7 @@ export async function POST(request: NextRequest) {
 
     revalidatePath("/POS");
     revalidatePath("/Dashboard/POS");
-    revalidatePath("/Dashboard/Floor-Plan");
+    revalidatePath("/Dashboard/Floor-Plan-2");
     revalidatePath("/Dashboard/Menu/Items");
 
     return NextResponse.json(
