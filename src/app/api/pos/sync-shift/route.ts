@@ -467,7 +467,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    revalidatePath("/POS");
     revalidatePath("/Dashboard/POS");
     revalidatePath("/Dashboard/Floor-Plan-2");
     revalidatePath("/Dashboard/Menu/Items");
