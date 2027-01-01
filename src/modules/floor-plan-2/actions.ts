@@ -264,7 +264,7 @@ export async function saveFloorPlan2Version(
     });
 
     revalidatePath("/Dashboard/Floor-Plan-2");
-    revalidatePath("/Dashboard/Floor-Plan");
+    revalidatePath("/Dashboard/POS");
     return { success: true, data: saved };
   } catch (error: unknown) {
     console.error("saveFloorPlan2Version error:", error);

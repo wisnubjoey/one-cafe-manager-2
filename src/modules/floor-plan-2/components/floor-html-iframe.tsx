@@ -29,6 +29,7 @@ export type FloorHtmlIframeProps = {
   title?: string;
   downloadFilename?: string;
   heightClassName?: string;
+  showCodeActions?: boolean;
   overlayRight?: ReactNode;
 };
 
@@ -40,6 +41,7 @@ export function FloorHtmlIframe({
   title = "3D Floor Plan",
   downloadFilename = "floor-plan-3d.html",
   heightClassName = "h-[560px]",
+  showCodeActions = true,
   overlayRight,
 }: FloorHtmlIframeProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -194,22 +196,26 @@ export function FloorHtmlIframe({
           data-ui-overlay="true"
           className="absolute right-3 bottom-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-neutral-200 bg-white/95 p-1 shadow-sm backdrop-blur"
         >
-          <button
-            type="button"
-            onClick={() => setShowCodeModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
-          >
-            <Code2Icon className="h-3.5 w-3.5" />
-            Kode HTML
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadHtml}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
-          >
-            <DownloadIcon className="h-3.5 w-3.5" />
-            Download
-          </button>
+          {showCodeActions && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCodeModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
+              >
+                <Code2Icon className="h-3.5 w-3.5" />
+                Kode HTML
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadHtml}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100"
+              >
+                <DownloadIcon className="h-3.5 w-3.5" />
+                Download
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setIsFullscreen((prev) => !prev)}

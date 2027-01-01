@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, asc, count, desc, eq, isNotNull, max, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   floorDesigns,
@@ -14,9 +14,6 @@ import {
 } from "@/db/schema/order-history";
 import {
   formatTableLabelSnapshot,
-  normalizeFloorLayoutDraft,
-  saveFloorDesignInputSchema,
-  type SaveFloorDesignInput,
 } from "./schema";
 
 export type FloorTableDTO = {
@@ -32,21 +29,6 @@ export type FloorTableDTO = {
   z: number;
   rotationDeg: number;
   snapshotLabel: string;
-};
-
-export type FloorDesignDTO = {
-  id: number;
-  version: number;
-  name: string;
-  isActive: boolean;
-  roomWidth: number;
-  roomDepth: number;
-  promptNotes: string | null;
-  aiSummary: string | null;
-  createdAt: string;
-  tables: FloorTableDTO[];
-  orderCount: number;
-  simulatedOrderCount: number;
 };
 
 export type TableAnalyticsRow = {
@@ -119,222 +101,6 @@ function buildSimulatedItems(seed: number) {
   return { items, total };
 }
 
-function readAiSummary(metadata: Record<string, unknown> | null): string | null {
-  if (!metadata) return null;
-  const summary = metadata.aiSummary;
-  return typeof summary === "string" && summary.trim() ? summary.trim() : null;
-}
-
-export async function listFloorDesigns(): Promise<{
-  success: boolean;
-  data: FloorDesignDTO[];
-  nextVersion: number;
-  error?: string;
-}> {
-  try {
-    const [designs, orderCounts] = await Promise.all([
-      db.query.floorDesigns.findMany({
-        orderBy: [desc(floorDesigns.version)],
-        with: {
-          tables: {
-            orderBy: [asc(floorTables.tableNumber)],
-          },
-        },
-      }),
-      db
-        .select({
-          floorDesignId: posOrderHistory.floorDesignId,
-          isSimulated: posOrderHistory.isSimulated,
-          total: count(),
-        })
-        .from(posOrderHistory)
-        .where(
-          and(
-            isNotNull(posOrderHistory.floorDesignId),
-            ne(posOrderHistory.status, "CANCELLED"),
-            ne(posOrderHistory.status, "DIBATALKAN")
-          )
-        )
-        .groupBy(posOrderHistory.floorDesignId, posOrderHistory.isSimulated),
-    ]);
-
-    const countMap = new Map<
-      number,
-      { total: number; simulated: number }
-    >();
-    for (const row of orderCounts) {
-      if (!row.floorDesignId) continue;
-      const existing = countMap.get(row.floorDesignId) ?? {
-        total: 0,
-        simulated: 0,
-      };
-      const value = Number(row.total ?? 0);
-      existing.total += value;
-      if (row.isSimulated) {
-        existing.simulated += value;
-      }
-      countMap.set(row.floorDesignId, existing);
-    }
-
-    const data: FloorDesignDTO[] = designs.map((design) => {
-      const counts = countMap.get(design.id) ?? { total: 0, simulated: 0 };
-      return {
-        id: design.id,
-        version: design.version,
-        name: design.name,
-        isActive: design.isActive,
-        roomWidth: design.roomWidth,
-        roomDepth: design.roomDepth,
-        promptNotes: design.promptNotes,
-        aiSummary: readAiSummary(design.layoutMetadata),
-        createdAt: design.createdAt.toISOString(),
-        orderCount: counts.total,
-        simulatedOrderCount: counts.simulated,
-        tables: design.tables.map((t) => ({
-          id: t.id,
-          floorDesignId: t.floorDesignId,
-          tableNumber: t.tableNumber,
-          code: t.code,
-          label: t.label,
-          zone: t.zone,
-          shape: t.shape,
-          seats: t.seats,
-          x: t.posX,
-          z: t.posZ,
-          rotationDeg: t.rotationDeg,
-          snapshotLabel: formatTableLabelSnapshot(
-            design.version,
-            t.tableNumber
-          ),
-        })),
-      };
-    });
-
-    const nextVersion = (designs[0]?.version ?? 0) + 1;
-    return { success: true, data, nextVersion };
-  } catch (error: unknown) {
-    console.error("listFloorDesigns error:", error);
-    return {
-      success: false,
-      data: [],
-      nextVersion: 1,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Gagal mengambil daftar floor design.",
-    };
-  }
-}
-
-export async function saveFloorDesignVersion(
-  input: SaveFloorDesignInput
-): Promise<{
-  success: boolean;
-  data?: FloorDesignDTO;
-  error?: string;
-}> {
-  try {
-    const parsed = saveFloorDesignInputSchema.parse(input);
-    const normalized = normalizeFloorLayoutDraft(parsed.layout);
-
-    const saved = await db.transaction(async (tx) => {
-      const [maxRow] = await tx
-        .select({ maxVersion: max(floorDesigns.version) })
-        .from(floorDesigns);
-      const nextVersion = Number(maxRow?.maxVersion ?? 0) + 1;
-      const shouldActivate = parsed.activateImmediately || nextVersion === 1;
-
-      if (shouldActivate) {
-        await tx.update(floorDesigns).set({ isActive: false });
-      }
-
-      const designName =
-        parsed.name?.trim() || `Floor Design ${nextVersion}`;
-
-      const [insertedDesign] = await tx
-        .insert(floorDesigns)
-        .values({
-          version: nextVersion,
-          name: designName,
-          isActive: shouldActivate,
-          roomWidth: normalized.roomWidth,
-          roomDepth: normalized.roomDepth,
-          promptNotes: parsed.promptNotes?.trim() || null,
-          layoutMetadata: normalized.summary
-            ? { aiSummary: normalized.summary }
-            : null,
-        })
-        .returning();
-
-      const insertedTables = await tx
-        .insert(floorTables)
-        .values(
-          normalized.tables.map((t) => ({
-            floorDesignId: insertedDesign.id,
-            tableNumber: t.tableNumber,
-            code: t.code,
-            label: t.label,
-            zone: t.zone,
-            shape: t.shape,
-            seats: t.seats,
-            posX: t.x,
-            posZ: t.z,
-            rotationDeg: t.rotationDeg,
-          }))
-        )
-        .returning();
-
-      insertedTables.sort((a, b) => a.tableNumber - b.tableNumber);
-
-      const dto: FloorDesignDTO = {
-        id: insertedDesign.id,
-        version: insertedDesign.version,
-        name: insertedDesign.name,
-        isActive: insertedDesign.isActive,
-        roomWidth: insertedDesign.roomWidth,
-        roomDepth: insertedDesign.roomDepth,
-        promptNotes: insertedDesign.promptNotes,
-        aiSummary: readAiSummary(insertedDesign.layoutMetadata),
-        createdAt: insertedDesign.createdAt.toISOString(),
-        orderCount: 0,
-        simulatedOrderCount: 0,
-        tables: insertedTables.map((t) => ({
-          id: t.id,
-          floorDesignId: t.floorDesignId,
-          tableNumber: t.tableNumber,
-          code: t.code,
-          label: t.label,
-          zone: t.zone,
-          shape: t.shape,
-          seats: t.seats,
-          x: t.posX,
-          z: t.posZ,
-          rotationDeg: t.rotationDeg,
-          snapshotLabel: formatTableLabelSnapshot(
-            insertedDesign.version,
-            t.tableNumber
-          ),
-        })),
-      };
-
-      return dto;
-    });
-
-    revalidatePath("/Dashboard/Floor-Plan");
-    revalidatePath("/Dashboard/Floor-Plan-2");
-    return { success: true, data: saved };
-  } catch (error: unknown) {
-    console.error("saveFloorDesignVersion error:", error);
-    return {
-      success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Gagal menyimpan versi floor design.",
-    };
-  }
-}
-
 export async function activateFloorDesign(designId: number): Promise<{
   success: boolean;
   error?: string;
@@ -356,8 +122,8 @@ export async function activateFloorDesign(designId: number): Promise<{
         .where(eq(floorDesigns.id, designId));
     });
 
-    revalidatePath("/Dashboard/Floor-Plan");
     revalidatePath("/Dashboard/Floor-Plan-2");
+    revalidatePath("/Dashboard/POS");
     return { success: true };
   } catch (error: unknown) {
     console.error("activateFloorDesign error:", error);
@@ -447,7 +213,6 @@ export async function recordSimulatedOrder(input: {
       );
     });
 
-    revalidatePath("/Dashboard/Floor-Plan");
     revalidatePath("/Dashboard/Floor-Plan-2");
     return { success: true, snapshotLabel, orderId };
   } catch (error: unknown) {
@@ -547,7 +312,6 @@ export async function generateSimulatedOrdersBatch(
       }
     });
 
-    revalidatePath("/Dashboard/Floor-Plan");
     revalidatePath("/Dashboard/Floor-Plan-2");
     return { success: true, created: safeCount };
   } catch (error: unknown) {
@@ -582,7 +346,6 @@ export async function resetSimulatedOrders(floorDesignId?: number): Promise<{
       .where(condition)
       .returning({ id: posOrderHistory.id });
 
-    revalidatePath("/Dashboard/Floor-Plan");
     revalidatePath("/Dashboard/Floor-Plan-2");
     return { success: true, deleted: deletedRows.length };
   } catch (error: unknown) {

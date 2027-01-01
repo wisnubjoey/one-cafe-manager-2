@@ -4,8 +4,12 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { PosConnectionBadge } from "./pos-connection-badge";
 import { OrderHistoryTable } from "./order-history-table";
-import { Pos3DTable } from "./3d-table";
-import { getOrderHistory, getTodayOmzet } from "./actions";
+import { PosFloorPlanSection } from "./pos-floor-plan-section";
+import {
+  getOrderHistory,
+  getPosFloorPlanData,
+  getTodayOmzet,
+} from "./actions";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -145,6 +149,40 @@ async function TotalOmzetCard() {
           : omzet.error ?? "Gagal mengambil total omzet"}
       </p>
     </div>
+  );
+}
+
+function FloorPlanSkeleton() {
+  return (
+    <section
+      aria-label="Memuat Floor Plan 3D"
+      className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-5 py-4">
+        <div className="space-y-2">
+          <div className="h-4 w-48 animate-pulse rounded bg-gray-200" />
+          <div className="h-3 w-72 animate-pulse rounded bg-gray-100" />
+        </div>
+        <div className="flex gap-2">
+          <div className="h-9 w-40 animate-pulse rounded-xl bg-gray-200" />
+          <div className="h-9 w-28 animate-pulse rounded-xl bg-gray-100" />
+        </div>
+      </div>
+      <div className="p-4">
+        <div className="h-[600px] animate-pulse rounded-xl bg-[#EFECE6]" />
+      </div>
+    </section>
+  );
+}
+
+async function PosFloorPlanSectionLoader() {
+  await connection();
+  const floorPlan = await getPosFloorPlanData();
+  return (
+    <PosFloorPlanSection
+      initialData={floorPlan.data}
+      error={floorPlan.success ? undefined : floorPlan.error}
+    />
   );
 }
 
@@ -300,7 +338,9 @@ export default function DashboardPOSPage() {
           </div>
         </section>
 
-        <Pos3DTable />
+        <Suspense fallback={<FloorPlanSkeleton />}>
+          <PosFloorPlanSectionLoader />
+        </Suspense>
 
         <Suspense fallback={<OrderHistorySkeleton />}>
           <OrderHistorySection />

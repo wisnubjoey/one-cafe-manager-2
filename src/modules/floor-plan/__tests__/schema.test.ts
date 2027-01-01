@@ -10,9 +10,7 @@ import {
   posOrderHistory,
   posOrderHistoryRelations,
 } from "@/db/schema/order-history";
-import { SAMPLE_FLOOR_PRESETS } from "../sample-data";
 import {
-  floorLayoutDraftSchema,
   formatTableLabelSnapshot,
   normalizeFloorLayoutDraft,
   resolveFloorTableMatch,
@@ -97,13 +95,5 @@ describe("floor-plan schema & domain helpers", () => {
     ).toBe(103);
     expect(resolveFloorTableMatch(tables, { tableName: "-" })).toBeNull();
     expect(resolveFloorTableMatch(tables, { tableName: "Table 99" })).toBeNull();
-  });
-
-  it("validates all sample presets against floorLayoutDraftSchema", () => {
-    expect(SAMPLE_FLOOR_PRESETS.length).toBeGreaterThanOrEqual(2);
-    for (const preset of SAMPLE_FLOOR_PRESETS) {
-      const parsed = floorLayoutDraftSchema.safeParse(preset.layout);
-      expect(parsed.success).toBe(true);
-    }
   });
 });

@@ -162,7 +162,12 @@ export function OrderHistoryTable({
                       {formatTime(order.orderedAt)}
                     </td>
                     <td className="px-6 py-3.5 whitespace-nowrap text-[#111111]">
-                      {order.tableName}
+                      <div>{order.tableName}</div>
+                      {order.tableLabelSnapshot ? (
+                        <div className="mt-0.5 font-mono text-[10px] text-gray-500">
+                          {order.tableLabelSnapshot}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-6 py-3.5 font-mono whitespace-nowrap text-[#111111]">
                       {formatRupiah(order.grandTotal)}
@@ -272,6 +277,11 @@ export function OrderHistoryTable({
                   <p className="text-sm font-extrabold text-[#111111]">
                     {selected.tableName}
                   </p>
+                  {selected.tableLabelSnapshot ? (
+                    <p className="mt-0.5 font-mono text-[11px] font-medium text-gray-600">
+                      {selected.tableLabelSnapshot}
+                    </p>
+                  ) : null}
                   <p className="mt-1 font-mono text-xs font-bold text-[#14532D]">
                     #{selected.orderNumber}
                   </p>
