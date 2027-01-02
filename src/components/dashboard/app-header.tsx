@@ -1,20 +1,20 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { AppBreadcrumbs } from "@/components/dashboard/app-breadcrumbs";
 import { CustomSidebarTrigger } from "@/components/dashboard/custom-sidebar-trigger";
-import { navLinks } from "@/components/dashboard/app-shared";
+import { isNavPathActive, navLinks } from "@/components/dashboard/app-shared";
 import { NavUser } from "@/components/dashboard/nav-user";
-import { BellIcon } from "lucide-react";
 
 export function AppHeader({ pathname }: { pathname?: string }) {
-	const activeItem = navLinks.find((item) => item.path === pathname);
+	const activeItem = navLinks
+		.filter((item) => isNavPathActive(item.path, pathname))
+		.sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0];
 	return (
 		<header
 			className={cn(
-				"pxx-4 mb-6 flex items-center justify-between gap-2 md:px-2"
+				"mb-6 flex items-center justify-between gap-2 px-4 md:px-2"
 			)}
 		>
 			<div className="flex items-center gap-3">
@@ -26,14 +26,6 @@ export function AppHeader({ pathname }: { pathname?: string }) {
 				<AppBreadcrumbs page={activeItem} />
 			</div>
 			<div className="flex items-center gap-3">
-				<Button aria-label="Notifications" size="icon" variant="ghost">
-					<BellIcon
-					/>
-				</Button>
-				<Separator
-					className="h-4 data-[orientation=vertical]:self-center"
-					orientation="vertical"
-				/>
 				<NavUser />
 			</div>
 		</header>

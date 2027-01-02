@@ -13,8 +13,8 @@ const fontMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Catalog",
-  description: "Catalog of products",
+  title: "One Cafe Manager",
+  description: "Cafe operations, POS, menu, and inventory management",
 };
 
 export default function RootLayout({
@@ -24,7 +24,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
+      lang="id"
       suppressHydrationWarning
       className={cn(
         "h-full scroll-smooth antialiased",

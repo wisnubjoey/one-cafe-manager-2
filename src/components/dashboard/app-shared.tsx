@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutGridIcon, BarChart3Icon, ShoppingCartIcon, FileTextIcon, ScanBarcodeIcon, HistoryIcon, UsersIcon, MegaphoneIcon, SettingsIcon, CreditCardIcon, HelpCircleIcon, ActivityIcon, BoxesIcon, UtensilsCrossedIcon, SparklesIcon } from "lucide-react";
+import { LayoutGridIcon, ScanBarcodeIcon, HistoryIcon, BoxesIcon, UtensilsCrossedIcon, SparklesIcon } from "lucide-react";
 
 export type SidebarNavItem = {
 	title: string;
@@ -19,58 +19,47 @@ export const navGroups: SidebarNavGroup[] = [
 		items: [
 			{
 				title: "Dashboard",
-				path: "#/dashboard",
-				icon: (
-					<LayoutGridIcon
-					/>
-				),
-			},
-			{
-				title: "Sales",
-				path: "#/sales",
-				icon: (
-					<BarChart3Icon
-					/>
-				),
+				path: "/Dashboard",
+				icon: <LayoutGridIcon />,
 			},
 		],
 	},
 	{
-		label: "Store",
+		label: "Operations",
 		items: [
 			{
-				title: "Orders",
-				path: "#/orders",
-				icon: (
-					<ShoppingCartIcon
-					/>
-				),
-				subItems: [
-					{ title: "All orders", path: "#/orders/all" },
-					{ title: "Unfulfilled", path: "#/orders/unfulfilled" },
-					{ title: "Returns", path: "#/orders/returns" },
-				],
+				title: "POS",
+				path: "/Dashboard/POS",
+				icon: <ScanBarcodeIcon />,
 			},
 			{
-				title: "Products",
-				path: "#/products",
-				icon: (
-					<FileTextIcon
-					/>
-				),
+				title: "Order History",
+				path: "/Dashboard/Order-History",
+				icon: <HistoryIcon />,
+			},
+			{
+				title: "Floor Plan 2",
+				path: "/Dashboard/Floor-Plan-2",
+				icon: <SparklesIcon />,
+			},
+		],
+	},
+	{
+		label: "Catalog & Stock",
+		items: [
+			{
+				title: "Menu",
+				icon: <UtensilsCrossedIcon />,
 				subItems: [
-					{ title: "Catalog", path: "#/products/catalog" },
-					{ title: "Inventory", path: "#/products/inventory" },
-					{ title: "Collections", path: "#/products/collections" },
+					{ title: "Items", path: "/Dashboard/Menu/Items" },
+					{ title: "Categories", path: "/Dashboard/Menu/Categories" },
+					{ title: "Add-ons", path: "/Dashboard/Menu/Add-Ons" },
 				],
 			},
 			{
 				title: "Inventory",
 				path: "/Dashboard/Inventory",
-				icon: (
-					<BoxesIcon
-					/>
-				),
+				icon: <BoxesIcon />,
 				subItems: [
 					{ title: "Current Stock", path: "/Dashboard/Inventory" },
 					{ title: "Restock", path: "/Dashboard/Inventory/Stock-In" },
@@ -81,106 +70,11 @@ export const navGroups: SidebarNavGroup[] = [
 					{ title: "Vendors", path: "/Dashboard/Inventory/Vendors" },
 				],
 			},
-			{
-				title: "Menu",
-				icon: (
-					<UtensilsCrossedIcon
-					/>
-				),
-				subItems: [
-					{ title: "Items", path: "/Dashboard/Menu/Items" },
-					{ title: "Categories", path: "/Dashboard/Menu/Categories" },
-					{ title: "Add-ons", path: "/Dashboard/Menu/Add-Ons" },
-				],
-			},
-			{
-				title: "POS",
-				path: "/Dashboard/POS",
-				icon: (
-					<ScanBarcodeIcon
-					/>
-				),
-			},
-			{
-				title: "Floor Plan 2",
-				path: "/Dashboard/Floor-Plan-2",
-				icon: (
-					<SparklesIcon
-					/>
-				),
-			},
-			{
-				title: "Order History",
-				path: "/Dashboard/Order-History",
-				icon: (
-					<HistoryIcon
-					/>
-				),
-			},
-			{
-				title: "Customers",
-				path: "#/customers",
-				icon: (
-					<UsersIcon
-					/>
-				),
-			},
-			{
-				title: "Marketing",
-				path: "#/marketing",
-				icon: (
-					<MegaphoneIcon
-					/>
-				),
-			},
-		],
-	},
-	{
-		label: "Administration",
-		items: [
-			{
-				title: "Settings",
-				path: "#/settings",
-				icon: (
-					<SettingsIcon
-					/>
-				),
-			},
-			{
-				title: "Billing",
-				path: "#/billing",
-				icon: (
-					<CreditCardIcon
-					/>
-				),
-				subItems: [
-					{ title: "Plan", path: "#/billing/plan" },
-					{ title: "Invoices", path: "#/billing/invoices" },
-					{ title: "Payment methods", path: "#/billing/payment-methods" },
-				],
-			},
 		],
 	},
 ];
 
-export const footerNavLinks: SidebarNavItem[] = [
-	{
-		title: "Seller help",
-		path: "#/seller-help",
-		icon: (
-			<HelpCircleIcon
-			/>
-		),
-	},
-	{
-		title: "Platform status",
-		path: "#/status",
-		icon: (
-			<ActivityIcon
-			/>
-		),
-	},
-];
+export const footerNavLinks: SidebarNavItem[] = [];
 
 export const navLinks: SidebarNavItem[] = [
 	...navGroups.flatMap((group) =>
@@ -190,3 +84,14 @@ export const navLinks: SidebarNavItem[] = [
 	),
 	...footerNavLinks,
 ];
+
+export function isNavPathActive(
+	itemPath: string | undefined,
+	pathname: string | undefined,
+): boolean {
+	if (!itemPath || !pathname) return false;
+	if (itemPath === "/Dashboard") {
+		return pathname === "/Dashboard";
+	}
+	return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
+}

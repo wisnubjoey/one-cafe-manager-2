@@ -1,57 +1,30 @@
 "use client";
 
+import Link from "next/link";
 import { LogoIcon } from "@/components/dashboard/logo";
-import { Button } from "@/components/ui/button";
 import {
 	Sidebar,
 	SidebarContent,
 	SidebarFooter,
-	SidebarGroup,
 	SidebarHeader,
-	SidebarMenu,
 	SidebarMenuButton,
-	SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { NavGroup } from "@/components/dashboard/nav-group";
-import { footerNavLinks, navGroups } from "@/components/dashboard/app-shared";
-import { LatestChange } from "@/components/dashboard/latest-change";
+import { navGroups } from "@/components/dashboard/app-shared";
 import { ThemeToggle } from "@/components/dashboard/theme-toggle";
-import { PlusIcon, SearchIcon } from "lucide-react";
 
 export function AppSidebar({ pathname }: { pathname?: string }) {
 	return (
 		<Sidebar collapsible="icon" variant="floating">
 			<SidebarHeader className="h-14 justify-center">
 				<SidebarMenuButton asChild>
-					<a href="#link">
+					<Link href="/Dashboard">
 						<LogoIcon />
-						<span className="font-medium">Efferd</span>
-					</a>
+						<span className="font-medium">One Cafe</span>
+					</Link>
 				</SidebarMenuButton>
 			</SidebarHeader>
 			<SidebarContent>
-				<SidebarGroup>
-					<SidebarMenuItem className="flex items-center gap-2">
-						<SidebarMenuButton
-							className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-							tooltip="Add product"
-						>
-							<PlusIcon
-							/>
-							<span>Add product</span>
-						</SidebarMenuButton>
-						<Button
-							aria-label="Search store"
-							className="size-8 group-data-[collapsible=icon]:opacity-0"
-							size="icon"
-							variant="outline"
-						>
-							<SearchIcon
-							/>
-							<span className="sr-only">Search store</span>
-						</Button>
-					</SidebarMenuItem>
-				</SidebarGroup>
 				{navGroups.map((group, index) => (
 					<NavGroup
 						key={`sidebar-group-${index}`}
@@ -61,24 +34,6 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
 				))}
 			</SidebarContent>
 			<SidebarFooter>
-				<LatestChange />
-				<SidebarMenu className="mt-2">
-					{footerNavLinks.map((item) => (
-						<SidebarMenuItem key={item.title}>
-							<SidebarMenuButton
-								asChild
-								className="text-muted-foreground"
-								isActive={item.path === pathname}
-								size="sm"
-							>
-								<a href={item.path}>
-									{item.icon}
-									<span>{item.title}</span>
-								</a>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-					))}
-				</SidebarMenu>
 				<ThemeToggle />
 			</SidebarFooter>
 		</Sidebar>
