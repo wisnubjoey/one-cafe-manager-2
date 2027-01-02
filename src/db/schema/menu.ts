@@ -76,7 +76,36 @@ export const menuItemsRelations = relations(menuItems, ({ one }) => ({
 	}),
 }));
 
+export const menuAddOns = pgTable(
+	"menu_add_ons",
+	{
+		id: serial("id").primaryKey(),
+		syncId: uuid("sync_id").defaultRandom().notNull(),
+		sku: text("sku"),
+		name: text("name").notNull(),
+		description: text("description"),
+		imageUrl: text("image_url"),
+		imageKey: text("image_key"),
+		price: integer("price").default(0).notNull(),
+		sortOrder: integer("sort_order").default(0).notNull(),
+		isActive: boolean("is_active").default(true).notNull(),
+		deletedAt: timestamp("deleted_at"),
+		createdAt: timestamp("created_at").defaultNow().notNull(),
+		updatedAt: timestamp("updated_at")
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date()),
+	},
+	(table) => [
+		uniqueIndex("menu_add_ons_sync_id_unique").on(table.syncId),
+		uniqueIndex("menu_add_ons_sku_unique").on(table.sku),
+		index("menu_add_ons_is_active_idx").on(table.isActive),
+	],
+);
+
 export type Menu = typeof menus.$inferSelect;
 export type NewMenu = typeof menus.$inferInsert;
 export type MenuItem = typeof menuItems.$inferSelect;
 export type NewMenuItem = typeof menuItems.$inferInsert;
+export type MenuAddOn = typeof menuAddOns.$inferSelect;
+export type NewMenuAddOn = typeof menuAddOns.$inferInsert;

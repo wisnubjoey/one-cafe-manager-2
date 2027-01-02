@@ -11,11 +11,13 @@ export function MenuImageUploader({
 	onChange,
 	onUploadingChange,
 	disabled = false,
+	alt = "Preview gambar menu",
 }: {
 	imageUrl: string;
 	onChange: (next: { imageUrl: string; imageKey: string }) => void;
 	onUploadingChange?: (uploading: boolean) => void;
 	disabled?: boolean;
+	alt?: string;
 }) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const [isDragging, setIsDragging] = useState(false);
@@ -89,7 +91,7 @@ export function MenuImageUploader({
 					<div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#E5E7EB] bg-[#FAFAFA]">
 						<Image
 							src={imageUrl}
-							alt="Preview gambar menu"
+							alt={alt}
 							fill
 							sizes="(max-width: 1024px) 100vw, 360px"
 							className="object-cover"
