@@ -45,6 +45,8 @@ export const menuItems = pgTable(
 		sku: text("sku"),
 		name: text("name").notNull(),
 		description: text("description"),
+		imageUrl: text("image_url"),
+		imageKey: text("image_key"),
 		price: integer("price").default(0).notNull(),
 		sortOrder: integer("sort_order").default(0).notNull(),
 		isActive: boolean("is_active").default(true).notNull(),

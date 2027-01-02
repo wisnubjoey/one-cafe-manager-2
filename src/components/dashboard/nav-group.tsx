@@ -13,7 +13,10 @@ import {
 	SidebarMenuSubButton,
 	SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
-import type { SidebarNavGroup } from "@/components/dashboard/app-shared";
+import {
+	isNavPathActive,
+	type SidebarNavGroup,
+} from "@/components/dashboard/app-shared";
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -35,8 +38,10 @@ export function NavGroup({
 						asChild
 						className="group/collapsible"
 						defaultOpen={
-							item.path === pathname ||
-							item.subItems?.some((subItem) => subItem.path === pathname)
+							isNavPathActive(item.path, pathname) ||
+							item.subItems?.some((subItem) =>
+								isNavPathActive(subItem.path, pathname),
+							)
 						}
 						key={item.title}
 					>
@@ -44,7 +49,9 @@ export function NavGroup({
 							{item.subItems?.length ? (
 								<>
 									<CollapsibleTrigger asChild>
-										<SidebarMenuButton isActive={item.path === pathname}>
+										<SidebarMenuButton
+											isActive={isNavPathActive(item.path, pathname)}
+										>
 											{item.icon}
 											<span>{item.title}</span>
 											<ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
@@ -56,7 +63,7 @@ export function NavGroup({
 												<SidebarMenuSubItem key={subItem.title}>
 													<SidebarMenuSubButton
 														asChild
-														isActive={subItem.path === pathname}
+														isActive={isNavPathActive(subItem.path, pathname)}
 													>
 														{isInternalPath(subItem.path) ? (
 															<Link href={subItem.path ?? "#"}>
@@ -76,7 +83,10 @@ export function NavGroup({
 									</CollapsibleContent>
 								</>
 							) : (
-								<SidebarMenuButton asChild isActive={item.path === pathname}>
+								<SidebarMenuButton
+									asChild
+									isActive={isNavPathActive(item.path, pathname)}
+								>
 									{isInternalPath(item.path) ? (
 										<Link href={item.path ?? "#"}>
 											{item.icon}

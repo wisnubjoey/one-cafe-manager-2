@@ -84,3 +84,14 @@ export const navLinks: SidebarNavItem[] = [
 	),
 	...footerNavLinks,
 ];
+
+export function isNavPathActive(
+	itemPath: string | undefined,
+	pathname: string | undefined,
+): boolean {
+	if (!itemPath || !pathname) return false;
+	if (itemPath === "/Dashboard") {
+		return pathname === "/Dashboard";
+	}
+	return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
+}

@@ -4,11 +4,13 @@ import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { AppBreadcrumbs } from "@/components/dashboard/app-breadcrumbs";
 import { CustomSidebarTrigger } from "@/components/dashboard/custom-sidebar-trigger";
-import { navLinks } from "@/components/dashboard/app-shared";
+import { isNavPathActive, navLinks } from "@/components/dashboard/app-shared";
 import { NavUser } from "@/components/dashboard/nav-user";
 
 export function AppHeader({ pathname }: { pathname?: string }) {
-	const activeItem = navLinks.find((item) => item.path === pathname);
+	const activeItem = navLinks
+		.filter((item) => isNavPathActive(item.path, pathname))
+		.sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0];
 	return (
 		<header
 			className={cn(

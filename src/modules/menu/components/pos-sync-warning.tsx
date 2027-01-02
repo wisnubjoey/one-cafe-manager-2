@@ -51,12 +51,14 @@ export function PosSyncWarning({
 	items,
 	syncSingleAction,
 	syncAllAction,
+	defaultExpanded = false,
 }: {
 	items: UnsyncedPosMenuItem[];
 	syncSingleAction: (formData: FormData) => Promise<void>;
 	syncAllAction: () => Promise<void>;
+	defaultExpanded?: boolean;
 }) {
-	const [expanded, setExpanded] = useState(true);
+	const [expanded, setExpanded] = useState(defaultExpanded);
 
 	if (items.length === 0) return null;
 
